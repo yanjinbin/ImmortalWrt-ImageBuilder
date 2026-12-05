@@ -602,7 +602,7 @@ jobs:
           fi
           echo "已确认固件包含 Nikki、Bandix Plus，PPPoE 预设与输入一致。"
 
-          # 默认语言靠 97-luci-lang.sh 写入 luci.main.lang=zh_cn，前提是中文包真的在固件里。
+          # 默认语言靠 99-luci-lang.sh 写入 luci.main.lang=zh_cn，前提是中文包真的在固件里。
           for manifest in "${manifests[@]}"; do
             grep -q '^luci-i18n-base-zh-cn - ' "$manifest" \
               || { echo "错误: 固件缺少 luci-i18n-base-zh-cn, 默认中文会回退成英文" >&2; exit 1; }

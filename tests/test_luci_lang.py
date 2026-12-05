@@ -6,7 +6,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-LANG_DEFAULTS = ROOT / "files/etc/uci-defaults/97-luci-lang.sh"
+LANG_DEFAULTS = ROOT / "files/etc/uci-defaults/99-luci-lang.sh"
 WORKFLOW = ROOT / ".github/workflows/build-rockchip-25.12.x.yml"
 
 
@@ -67,6 +67,14 @@ class LuCiDefaultLanguageTest(unittest.TestCase):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("luci-i18n-base-zh-cn - ", workflow)
         self.assertIn("默认中文会回退成英文", workflow)
+
+    def test_runs_after_immortalwrts_default_settings(self):
+        # /etc/init.d/boot applies uci-defaults in `ls` order. ImmortalWrt's own
+        # 99-default-settings sets luci.main.lang="auto" unconditionally, so a
+        # lower-sorting name gets overwritten and the box boots as auto.
+        self.assertEqual(LANG_DEFAULTS.name, "99-luci-lang.sh")
+        order = sorted(["99-default-settings", LANG_DEFAULTS.name])
+        self.assertEqual(order, ["99-default-settings", "99-luci-lang.sh"])
 
 
 if __name__ == "__main__":

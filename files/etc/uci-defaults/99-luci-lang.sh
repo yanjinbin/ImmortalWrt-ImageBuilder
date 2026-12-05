@@ -6,6 +6,10 @@
 # 浏览器语言，浏览器是英文时后台就是英文，所以这里写死 zh_cn。
 #
 # 只在当前是空值或 auto 时改写，用户显式选过的语言保持不动。
+#
+# 命名必须是 99-luci-lang.sh：/etc/init.d/boot 按 ls 的字母序跑 uci-defaults，
+# ImmortalWrt 自带的 99-default-settings 会无条件 set luci.main.lang="auto",
+# 排在它后面才能覆盖回去。用 97- 前缀时被它覆盖，刷完仍是 auto。
 
 LANG_TARGET="zh_cn"
 I18N_DIR="/usr/lib/lua/luci/i18n"
