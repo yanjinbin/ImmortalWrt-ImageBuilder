@@ -141,7 +141,7 @@ on:
       enable_pppoe:
         description: "是否启用 PPPoE 模式（账号密码可留空，刷机后填写）?"
         required: true
-        default: 'no'
+        default: 'yes'
         type: choice
         options:
         - 'yes'
