@@ -2,15 +2,6 @@ name: Build 25.12.x Rockchip
 on:
   workflow_dispatch:
     inputs:
-      luci_version:
-        description: "选择luci版本"
-        required: false
-        default: "25.12.2"
-        type: choice
-        options:
-          - 25.12.0
-          - 25.12.1
-          - 25.12.2
       login_days:
         description: "LuCI 登录时长（天），默认 365；rpcd 会话同步为该天数"
         required: true
@@ -176,6 +167,7 @@ permissions:
 # 预编译源固定版本, 不再作为 Run workflow 的可选项。
 # 升级某个源时改这里, 并同步下方 theme_sha256() 里对应 tag 的 SHA256。
 env:
+  LUCI_VERSION: "25.12.2"
   NIKKI_VERSION: prebuilt-aarch64-25.12-4b8b630
   UNIWRT_VERSION: latest
   FOOTSTRAP_VERSION: latest
@@ -483,7 +475,7 @@ jobs:
               ;;
           esac
           echo "ROOTFS_SIZE=$ROOTFS_SIZE" >> $GITHUB_ENV
-          luci_version="${{ github.event.inputs.luci_version }}"
+          luci_version="${{ env.LUCI_VERSION }}"
           echo "Building for profile: $profile"
           docker run --rm -i \
               --user root \
@@ -566,7 +558,7 @@ jobs:
             echo "**构建时间**: $(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date -u -d '+8 hours' '+%Y-%m-%d %H:%M:%S') (北京时间)"
             echo ""
             echo "## ⚙️ 本次构建参数"
-            echo "- ImmortalWrt 版本: ${{ inputs.luci_version }}"
+            echo "- ImmortalWrt 版本: ${{ env.LUCI_VERSION }}"
             echo "- 设备: $DEV ($PROFILE)"
             echo "- LAN 管理地址: ${{ inputs.custom_router_ip }}"
             echo "- LuCI 登录时长: ${{ inputs.login_days }} 天 (rpcd sessiontime 同步为该天数)"
@@ -630,7 +622,7 @@ jobs:
         with:
           draft: true
           tag_name: Autobuild-${{ github.run_id }}-${{ github.run_attempt }}
-          name: "ImmortalWrt Rockchip ${{ env.DEV_NAME }} (${{ inputs.luci_version }})"
+          name: "ImmortalWrt Rockchip ${{ env.DEV_NAME }} (${{ env.LUCI_VERSION }})"
           body_path: ${{ github.workspace }}/release-body.md
           files: |
             ${{ github.workspace }}/bin/targets/rockchip/armv8/*.img.gz
