@@ -44,6 +44,16 @@ if [ -z "$(uci -q get nikki.config.profile)" ]; then
 	fi
 fi
 
+# 内置面板: 固件已把 zashboard 铺在 /etc/nikki/ui, 指向它, 首启不依赖联网下载。
+# mihomo 的 external-ui 接受绝对路径, 不写相对路径以免和 -d /etc/nikki/run 拼接。
+uci -q get nikki.mixin >/dev/null || uci set nikki.mixin=mixin
+if [ -f /etc/nikki/ui/index.html ]; then
+	uci set nikki.mixin.ui_path='/etc/nikki/ui'
+	echo "nikki external-ui -> /etc/nikki/ui" >>"$LOGFILE"
+fi
+# 后续手动更新面板时拉取 fork 的 release, 与固件内置的是同一套构建。
+uci set nikki.mixin.ui_url='https://github.com/yanjinbin/zashboard/releases/latest/download/dist-cdn-fonts.zip'
+
 uci commit nikki
 /etc/init.d/nikki enable >/dev/null 2>&1
 
