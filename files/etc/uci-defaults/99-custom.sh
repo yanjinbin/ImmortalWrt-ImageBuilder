@@ -179,12 +179,38 @@ elif [ "$count" -gt 1 ]; then
     uci set network.lan.netmask='255.255.255.0'
     # 设置路由器管理后台地址
     IP_VALUE_FILE="/etc/config/custom_router_ip.txt"
+    # 兜底校验: 构建期已校验一次, 但 keep-config 刷机或手工投放的文件可能绕过它。
+    # 非法地址直接回退默认值, 避免刷完无法访问后台。
+    valid_lan_ip() {
+        case "$1" in
+            *[!0-9.]*|.*|*.|*..*|*.*.*.*.*) return 1 ;;
+        esac
+        IFS=. read -r l1 l2 l3 l4 <<EOF
+$1
+EOF
+        for o in "$l1" "$l2" "$l3" "$l4"; do
+            case "$o" in
+                ''|*[!0-9]*) return 1 ;;
+            esac
+            [ "$o" -le 255 ] || return 1
+            [ "${#o}" -le 1 ] || [ "${o#0}" = "$o" ] || return 1
+        done
+        [ "$l4" -ne 0 ] && [ "$l4" -ne 255 ] || return 1
+        if [ "$l1" -eq 10 ]; then return 0; fi
+        if [ "$l1" -eq 172 ] && [ "$l2" -ge 16 ] && [ "$l2" -le 31 ]; then return 0; fi
+        if [ "$l1" -eq 192 ] && [ "$l2" -eq 168 ]; then return 0; fi
+        return 1
+    }
+    CUSTOM_IP=""
     if [ -f "$IP_VALUE_FILE" ]; then
         CUSTOM_IP=$(cat "$IP_VALUE_FILE")
+    fi
+    if [ -n "$CUSTOM_IP" ] && valid_lan_ip "$CUSTOM_IP"; then
         # 用户在UI上设置的路由器后台管理地址
         uci set network.lan.ipaddr=$CUSTOM_IP
         echo "custom router ip is $CUSTOM_IP" >> $LOGFILE
     else
+        [ -n "$CUSTOM_IP" ] && echo "invalid custom router ip '$CUSTOM_IP', fallback to 192.168.1.1" >> $LOGFILE
         uci set network.lan.ipaddr='192.168.1.1'
         echo "default router ip is 192.168.1.1" >> $LOGFILE
     fi
