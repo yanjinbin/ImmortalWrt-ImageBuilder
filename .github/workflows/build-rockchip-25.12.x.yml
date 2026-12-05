@@ -98,7 +98,7 @@ on:
           - "192.168.31.1"
           - "10.0.0.1"
       mihomo_version:
-        description: "mihomo 版本 (默认 1.19.34, 可选 latest 最新版; 选 custom 时填写下方自定义版本)"
+        description: "mihomo 版本 (默认 1.19.34, 可选 latest 最新版)"
         required: true
         type: choice
         default: "1.19.34"
@@ -110,11 +110,6 @@ on:
           - "1.19.29"
           - "1.19.28"
           - "1.19.24"
-          - "custom"
-      mihomo_custom_version:
-        description: "自定义 mihomo 版本号 (mihomo_version 选 custom 时填写, 例如 1.19.25)"
-        required: false
-        default: ""
       mihomo_platform:
         description: "mihomo 平台 (默认 arm64, 覆盖 R5C/R6S/E20C)"
         required: true
@@ -437,9 +432,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${{ inputs.mihomo_version }}"
-          if [ "$VERSION" = "custom" ]; then
-            VERSION="${{ inputs.mihomo_custom_version }}"
-          elif [ "$VERSION" = "latest" ]; then
+          if [ "$VERSION" = "latest" ]; then
             VERSION=$(curl -s https://api.github.com/repos/MetaCubeX/mihomo/releases/latest \
               | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'].lstrip('v'))")
           fi
@@ -562,7 +555,6 @@ jobs:
           echo "DEV_NAME=$DEV" >> "$GITHUB_ENV"
 
           MIHOMO_VER="${{ inputs.mihomo_version }}"
-          [ "$MIHOMO_VER" = "custom" ] && MIHOMO_VER="${{ inputs.mihomo_custom_version }}"
           MIHOMO_PLAT="${{ inputs.mihomo_platform }}"
 
           BODY="${{ github.workspace }}/release-body.md"
