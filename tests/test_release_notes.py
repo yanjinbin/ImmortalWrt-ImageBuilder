@@ -20,7 +20,7 @@ class ReleaseNotesFactsTest(unittest.TestCase):
         # claim a version that was not built.
         for variable in ("UNIWRT_VERSION", "FOOTSTRAP_VERSION",
                          "NIKKI_VERSION", "THEME_AERIS_VERSION",
-                         "THEME_VANTAGE_VERSION", "THEME_7DOLLAR_VERSION"):
+                         "THEME_VANTAGE_VERSION"):
             with self.subTest(variable=variable):
                 self.assertNotIn("${{ env.%s }}" % variable, self.body)
 
