@@ -9,8 +9,8 @@ echo "Building for profile: $PROFILE"
 # yml 传入的固件大小 ROOTFS_PARTSIZE
 echo "Building for ROOTFS_PARTSIZE: $ROOTFS_PARTSIZE"
 
-# 编译时预置 LuCI 登录 Cookie/localStorage 时长；rpcd sessiontime 仍由
-# files/etc/uci-defaults/98-luci-sauth.sh 固定为 604800 秒。
+# 编译时预置 LuCI 登录 Cookie/localStorage 时长；files/etc/uci-defaults/98-luci-sauth.sh
+# 会把 rpcd sessiontime 同步设为 login_days * 86400，两者必须对齐。
 LOGIN_DAYS="${LOGIN_DAYS:-365}"
 case "$LOGIN_DAYS" in
     ''|*[!0-9]*)

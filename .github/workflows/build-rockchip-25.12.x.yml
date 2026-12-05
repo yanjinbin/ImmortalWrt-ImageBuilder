@@ -12,7 +12,7 @@ on:
           - 25.12.1
           - 25.12.2
       login_days:
-        description: "LuCI 登录时长（天），默认 365；rpcd 会话固定 7 天"
+        description: "LuCI 登录时长（天），默认 365；rpcd 会话同步为该天数"
         required: true
         default: 365
         type: number
@@ -625,7 +625,7 @@ jobs:
             echo "- ImmortalWrt 版本: ${{ inputs.luci_version }}"
             echo "- 设备: $DEV ($PROFILE)"
             echo "- LAN 管理地址: ${{ inputs.custom_router_ip }}"
-            echo "- LuCI 登录时长: ${{ inputs.login_days }} 天 (rpcd sessiontime 固定 7 天)"
+            echo "- LuCI 登录时长: ${{ inputs.login_days }} 天 (rpcd sessiontime 同步为该天数)"
             echo "- 登录用户名: root"
             echo "- 登录密码: 666666"
             echo "- 固件空间: ${{ inputs.rootfs_partsize }}"

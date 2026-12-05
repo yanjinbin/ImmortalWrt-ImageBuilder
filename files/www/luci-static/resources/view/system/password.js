@@ -64,8 +64,8 @@ return view.extend({
 		var uiLangZh = ((document.documentElement.lang || 'en').toLowerCase().indexOf('zh') === 0);
 		var loginDaysLabel = uiLangZh ? '登录时长（天）' : 'Login duration (days)';
 		var loginDaysDesc = uiLangZh
-			? 'LuCI 登录 Cookie 保持有效天数，到期需重新输入密码。默认 365 天。服务器会话本身不变。'
-			: 'Days the LuCI login cookie stays valid without re-entering the password. Default: 365. The server session itself is unchanged.';
+			? 'LuCI 登录保持有效天数，到期需重新输入密码。默认 365 天。服务端会话与 cookie 同步为该天数；路由器重启后仍需重新登录。'
+			: 'Days the LuCI login stays valid without re-entering the password. Default: 365. The server session matches this value; a router reboot still requires a new login.';
 
 		m = new form.JSONMap(formData, _('Router Password'), _('Changes the administrator password for accessing the device'));
 		m.readonly = !L.hasViewPermission();

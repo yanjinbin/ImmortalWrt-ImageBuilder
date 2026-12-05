@@ -46,7 +46,7 @@
 - 默认主机名：ImmortalWrt-<软路由型号>-Gateway（如 E20C → `ImmortalWrt-E20C-Gateway`、NanoPi-R5C → `ImmortalWrt-NanoPi-R5C-Gateway`），首启按板型自动设置
 - 默认登录密码：`666666`（LuCI 系统->管理权 可修改）
 - SSH 公钥：运行 `Build 25.12.x Rockchip` 时在表单 `ssh_pubkey` 里直接粘贴公钥即可（多把用 `|` 分隔），构建时写入固件 root 的 `/etc/dropbear/authorized_keys`，刷机后即出现在 LuCI「系统 → 管理权 → SSH-Keys」（R5C / E20C 等 rockchip 机型）
-- LuCI 登录时长：默认 365 天（`luci.sauth.cookie_days=365`，rpcd `sessiontime` 固定 604800 不放大；cookie + localStorage 双保险，覆盖通用/OpenWrt/uniwrt/footstrap/bootstrap 主题；密码页"登录时长（天）/ Login duration (days)"支持中英文显示）
+- LuCI 登录时长：默认 365 天（`luci.sauth.cookie_days=365`，rpcd `sessiontime` 同步为 `login_days * 86400`，两者必须对齐，否则 cookie 仍在但服务端会话先过期会被反复踢回登录页；cookie + localStorage 双保险，覆盖通用/OpenWrt/uniwrt/footstrap/bootstrap 主题；密码页"登录时长（天）/ Login duration (days)"支持中英文显示。注意：`/var/run/rpcd/sessions` 在 tmpfs，路由器重启后仍需重新登录）
 - 默认主题：Vantage（`luci.main.mediaurlbase=/luci-static/vantage`，首启由 `files/etc/uci-defaults/97-luci-theme.sh` 读取 `/etc/luci-default-theme` 写入；工作流 `default_theme` 可选 vantage / 7dollar / aeris / footstrap / bootstrap，主题缺失时按 vantage → footstrap → bootstrap 回退）
 - 壁纸：Footstrap 包含 Cats / Dinos 两套内置壁纸，默认未启用；可在 Appearance → Wallpaper 中选择，并通过 Save as default 保存为路由器默认设置（主题设为 Footstrap 时生效）
 - 流量统计：luci-app-statistics + luci-i18n-statistics-zh-cn（官方仓库），默认预装 collectd 常用模块：CPU / 内存 / 负载 / 接口流量 / 磁盘 / 传感器温度（CPU/GPU 温度，自动带 lm-sensors），首启自动启用
