@@ -235,6 +235,10 @@ else
     echo "⚪️ 未内置 geox 数据集 (INCLUDE_GEOX=no)"
 fi
 
+# ============= 内置 zashboard 面板 (nikki external-ui, 首启免联网) =============
+source shell/nikki-ui.sh
+bake_nikki_ui /home/build/immortalwrt/files || exit 1
+
 # ============= 固件构建版本标记 (LuCI 底部栏展示, 北京时间精确到秒) =============
 BUILD_TIME_BJ="$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date -u -d '+8 hours' '+%Y-%m-%d %H:%M:%S')"
 BUILD_COMMIT_SHORT="${BUILD_COMMIT:0:7}"
