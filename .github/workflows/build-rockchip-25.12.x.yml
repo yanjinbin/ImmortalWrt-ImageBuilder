@@ -163,7 +163,6 @@ env:
   NIKKI_VERSION: prebuilt-aarch64-25.12-4b8b630
   UNIWRT_VERSION: latest
   FOOTSTRAP_VERSION: latest
-  THEME_7DOLLAR_VERSION: v1.0.14
   THEME_AERIS_VERSION: v1.0.2
   THEME_VANTAGE_VERSION: v1.0.19
   INCLUDE_DOCKER: "no"
@@ -270,9 +269,14 @@ jobs:
             printf '%s\n' "$SSH_PUBKEY" | tr '|' '\n' > "$keyfile"
             count=$(grep -cve '^[[:space:]]*$' -e '^[[:space:]]*#' "$keyfile" || true)
             echo "已预置 ${count} 条 SSH 公钥 (仅统计数量, 不打印公钥内容)"
+            # build25.sh 会把这些公钥写进固件；记住条数供后面 Release 说明使用。
+            # 不要在 runner 侧再判断固件内的中间文件: ImageBuilder 会重建 files/ 树，
+            # .baked 到那时已经不存在了，之前的判断因此误报“未预置”。
+            echo "SSH_KEYS_COUNT=$count" >> "$GITHUB_ENV"
           else
             rm -f "$keyfile"
             echo "⚪️ 未填写 ssh_pubkey / 未提供 secrets.SSH_PUBKEY, 固件不预置 SSH 公钥"
+            echo "SSH_KEYS_COUNT=0" >> "$GITHUB_ENV"
           fi
           # custom 目录会挂载到固件的 /etc/config, build25.sh 校验格式后写入
           # /etc/dropbear/authorized_keys, 首启再由 98-sshkeys.sh 合并并修正权限
@@ -376,13 +380,12 @@ jobs:
             '^(luci-theme-uniwrt-aarch64_generic-openwrt-25\.12.*\.tar\.gz|luci-theme-uniwrt-.*\.apk)$' apk uniwrt.pkg
           fetch_release yanjinbin/luci-theme-footstrap "${{ env.FOOTSTRAP_VERSION }}" \
             '^(luci-theme-footstrap-aarch64_generic-openwrt-25\.12.*\.tar\.gz|luci-theme-footstrap-.*\.apk)$' apk footstrap.pkg
-          # ============= 内置主题 (红框主题集): 7Dollar / Aeris / Vantage =============
-          # 三个主题都不在 ImmortalWrt 官方源里, 只能从上游 Release 取 APK; 资产名不带架构,
+          # ============= 内置主题: Aeris / Vantage =============
+          # 这两个主题都不在 ImmortalWrt 官方源里, 只能从上游 Release 取 APK; 资产名不带架构,
           # 校验 SHA256 后随 fork 插件一起导入 packages/, 由 build25.sh 写进 PACKAGES。
           # 已固定的 tag 走 SHA256 校验; 选 latest 或新 tag 时不强制校验, 只打印实际哈希。
           theme_sha256() {
             case "$1:$2" in
-              7dollar:v1.0.14)        echo d742673ea1ee70448a30aa52a6c8bff513366a7f1b75945858620547df327c97 ;;
               aeris:v1.0.2)           echo b1bfff20f9a847eca0233a67631363247136705afbc297d35cee82fc194df859 ;;
               vantage:v1.0.19)        echo 0cc00d0d7dce4fb816437833f1ab99ed2d71fa2a58fe119281dd3bfbf95689d1 ;;
               vantage-i18n:v1.0.19)   echo 3b7042c3fee7ffe79e07e726e44bd4e2f48b199918f35666263436049f947578 ;;
@@ -392,9 +395,6 @@ jobs:
             esac
           }
 
-          fetch_release itsmaiGe/luci-theme-7dollar "${{ env.THEME_7DOLLAR_VERSION }}" \
-            '^luci-theme-7dollar-.*\.apk$' apk theme-7dollar.pkg \
-            "$(theme_sha256 7dollar "${{ env.THEME_7DOLLAR_VERSION }}")"
           fetch_release wizcheu/luci-theme-aeris "${{ env.THEME_AERIS_VERSION }}" \
             '^luci-theme-aeris-.*\.apk$' apk theme-aeris.pkg \
             "$(theme_sha256 aeris "${{ env.THEME_AERIS_VERSION }}")"
@@ -445,7 +445,6 @@ jobs:
           echo "NIKKI_COMMIT=${NIKKI_COMMIT:-latest}" >> "$GITHUB_ENV"
           echo "UNIWRT_COMMIT=${UNIWRT_COMMIT:-latest}" >> "$GITHUB_ENV"
           echo "FOOTSTRAP_COMMIT=${FOOTSTRAP_COMMIT:-latest}" >> "$GITHUB_ENV"
-          echo "THEME_7DOLLAR_TAG=$(cat /tmp/theme-7dollar.pkg.tag 2>/dev/null || echo latest)" >> "$GITHUB_ENV"
           echo "THEME_AERIS_TAG=$(cat /tmp/theme-aeris.pkg.tag 2>/dev/null || echo latest)" >> "$GITHUB_ENV"
           echo "THEME_VANTAGE_TAG=$(cat /tmp/theme-vantage.pkg.tag 2>/dev/null || echo latest)" >> "$GITHUB_ENV"
           echo "NIKKI_VER=${NIKKI_VER:-unknown}" >> "$GITHUB_ENV"
@@ -596,10 +595,8 @@ jobs:
             grep -qx 'pppoe_account=' custom/pppoe-settings
             grep -qx 'pppoe_password=' custom/pppoe-settings
           fi
-          if [[ -s files/etc/dropbear/authorized_keys.baked ]]; then
-            # 只校验"有合法公钥写入", 不回显内容
-            grep -qE '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-)' files/etc/dropbear/authorized_keys.baked
-            echo "已确认固件预置 SSH 公钥: $(wc -l < files/etc/dropbear/authorized_keys.baked | tr -d ' ') 条"
+          if [ "${SSH_KEYS_COUNT:-0}" -gt 0 ]; then
+            echo "已确认固件预置 SSH 公钥: ${SSH_KEYS_COUNT} 条"
           else
             echo "本次构建未预置 SSH 公钥"
           fi
@@ -661,8 +658,8 @@ jobs:
                 echo "- PPPoE 凭据: 已内置，账号 ${pppoe_account:0:4}****（密码隐去不显示）"
               fi
             fi
-            if [[ -s files/etc/dropbear/authorized_keys.baked ]]; then
-              echo "- SSH 公钥: 已预置 $(wc -l < files/etc/dropbear/authorized_keys.baked | tr -d ' ') 条 (root 用户，LuCI 系统→管理权→SSH-Keys 可见)"
+            if [ "${SSH_KEYS_COUNT:-0}" -gt 0 ]; then
+              echo "- SSH 公钥: 已预置 ${SSH_KEYS_COUNT} 条 (root 用户，LuCI 系统→管理权→SSH-Keys 可见)"
             else
               echo "- SSH 公钥: 未预置 (仍可用密码 666666 登录)"
             fi
@@ -690,7 +687,7 @@ jobs:
             fi
             echo "- 主题: luci-theme-uniwrt @ $UNIWRT_TAG / luci-theme-footstrap @ $FOOTSTRAP_TAG (内置 cats/dinos 壁纸) / luci-theme-openwrt (imm 官方)"
             echo "- 默认主题: ${{ env.DEFAULT_THEME }}"
-            echo "- 内置主题: luci-theme-7dollar @ $THEME_7DOLLAR_TAG / luci-theme-aeris @ $THEME_AERIS_TAG / luci-theme-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包)"
+            echo "- 内置主题: luci-theme-aeris @ $THEME_AERIS_TAG / luci-theme-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包)"
             echo "- Vantage 面板: luci-app-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包)，登录后首页为实时网络面板"
             # 版本号一律从固件 manifest 读，不手写，避免与固件内容不一致。
             manifest_for() { awk -v p="$1" '$1 == p { print $3; exit }' "${manifests[@]}"; }

@@ -30,9 +30,9 @@ echo "LuCI 登录时长预置为 ${LOGIN_DAYS} 天"
 # 预置主题必须在固件里真的存在，否则首启会回退到 Footstrap/Bootstrap。
 DEFAULT_THEME="${DEFAULT_THEME:-vantage}"
 case "$DEFAULT_THEME" in
-    vantage|7dollar|aeris|footstrap|bootstrap) ;;
+    vantage|aeris|footstrap|bootstrap) ;;
     *)
-        echo "错误: DEFAULT_THEME 只支持 vantage/7dollar/aeris/footstrap/bootstrap, 当前: $DEFAULT_THEME"
+        echo "错误: DEFAULT_THEME 只支持 vantage/aeris/footstrap/bootstrap, 当前: $DEFAULT_THEME"
         exit 1
         ;;
 esac
@@ -270,8 +270,7 @@ PACKAGES="$PACKAGES luci-theme-openwrt"
 PACKAGES="$PACKAGES luci-theme-uniwrt"
 # fork 预编译包已重打包抬高版本号, apk 会自然选中它 (官方 feeds 包不含 cats/dinos 壁纸)
 PACKAGES="$PACKAGES luci-theme-footstrap"
-# 红框主题集: 7Dollar / Aeris / Vantage (APK 由工作流从上游 Release 下载到 packages/)
-PACKAGES="$PACKAGES luci-theme-7dollar"
+# 内置主题: Aeris / Vantage (APK 由工作流从上游 Release 下载到 packages/)
 PACKAGES="$PACKAGES luci-theme-aeris"
 PACKAGES="$PACKAGES luci-theme-vantage luci-i18n-vantage-theme-zh-cn"
 # Vantage dashboard 插件 (登录后首页的实时面板, 只读状态 + 终端命名) + 中文语言包

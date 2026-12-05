@@ -9,7 +9,6 @@ BUILD_SCRIPT = ROOT / "rockchip/build25.sh"
 WORKFLOW = ROOT / ".github/workflows/build-rockchip-25.12.x.yml"
 
 THEME_RELEASES = {
-    "itsmaiGe/luci-theme-7dollar": "d742673ea1ee70448a30aa52a6c8bff513366a7f1b75945858620547df327c97",
     "wizcheu/luci-theme-aeris": "b1bfff20f9a847eca0233a67631363247136705afbc297d35cee82fc194df859",
     "anothaDev/luci-theme-vantage": "0cc00d0d7dce4fb816437833f1ab99ed2d71fa2a58fe119281dd3bfbf95689d1",
 }
@@ -23,7 +22,6 @@ class BuiltinThemeTest(unittest.TestCase):
     def test_workflow_pins_each_theme_version_as_an_env_constant(self):
         # Versions are fixed build-time constants, not Run workflow inputs.
         for name, env in (
-            ("theme_7dollar_version", "THEME_7DOLLAR_VERSION"),
             ("theme_aeris_version", "THEME_AERIS_VERSION"),
             ("theme_vantage_version", "THEME_VANTAGE_VERSION"),
         ):
@@ -38,7 +36,6 @@ class BuiltinThemeTest(unittest.TestCase):
     def test_pinned_hashes_do_not_break_the_latest_option(self):
         # SHA256 is only enforced for the known release tags, so `latest` keeps working.
         self.assertIn("theme_sha256()", self.workflow)
-        self.assertIn("$(theme_sha256 7dollar", self.workflow)
         self.assertIn("$(theme_sha256 aeris", self.workflow)
         self.assertIn("$(theme_sha256 vantage", self.workflow)
 
@@ -66,7 +63,7 @@ class BuiltinThemeTest(unittest.TestCase):
         self.assertIn('PACKAGES="$PACKAGES luci-app-vantage luci-i18n-vantage-zh-cn"', self.build)
 
     def test_build_installs_themes(self):
-        for package in ("luci-theme-7dollar", "luci-theme-aeris", "luci-theme-vantage"):
+        for package in ("luci-theme-aeris", "luci-theme-vantage"):
             self.assertIn('PACKAGES="$PACKAGES %s' % package, self.build)
         self.assertIn("luci-i18n-vantage-theme-zh-cn", self.build.split('PACKAGES="$PACKAGES luci-theme-vantage')[1].split("\n")[0])
 
@@ -134,7 +131,7 @@ class DefaultThemeTest(unittest.TestCase):
     def test_build_writes_the_theme_choice(self):
         self.assertIn('DEFAULT_THEME="${DEFAULT_THEME:-vantage}"', self.build)
         self.assertIn("/files/etc/luci-default-theme", self.build)
-        for theme in ("vantage", "7dollar", "aeris", "footstrap", "bootstrap"):
+        for theme in ("vantage", "aeris", "footstrap", "bootstrap"):
             self.assertIn(theme, self.build)
 
     def run_theme_script(self, default_theme=None, installed=("vantage",)):
@@ -170,16 +167,16 @@ class DefaultThemeTest(unittest.TestCase):
         self.assertIn("uci set luci.main.mediaurlbase=/luci-static/aeris", out)
 
     def test_missing_theme_falls_back_to_footstrap(self):
-        out = self.run_theme_script(default_theme="7dollar", installed=("footstrap", "bootstrap"))
+        out = self.run_theme_script(default_theme="aeris", installed=("footstrap", "bootstrap"))
         self.assertIn("uci set luci.main.mediaurlbase=/luci-static/footstrap", out)
-        self.assertNotIn("/luci-static/7dollar", out)
+        self.assertNotIn("/luci-static/aeris", out)
 
     def test_missing_everything_falls_back_to_bootstrap(self):
-        out = self.run_theme_script(default_theme="7dollar", installed=("bootstrap",))
+        out = self.run_theme_script(default_theme="aeris", installed=("bootstrap",))
         self.assertIn("uci set luci.main.mediaurlbase=/luci-static/bootstrap", out)
 
     def test_no_theme_at_all_keeps_the_current_setting(self):
-        out = self.run_theme_script(default_theme="7dollar", installed=())
+        out = self.run_theme_script(default_theme="aeris", installed=())
         self.assertNotIn("uci set luci.main.mediaurlbase", out)
         self.assertIn("保持当前主题设置", out)
 
