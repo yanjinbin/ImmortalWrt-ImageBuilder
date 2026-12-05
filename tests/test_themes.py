@@ -20,10 +20,15 @@ class BuiltinThemeTest(unittest.TestCase):
         self.build = BUILD_SCRIPT.read_text(encoding="utf-8")
         self.workflow = WORKFLOW.read_text(encoding="utf-8")
 
-    def test_workflow_has_version_inputs_for_each_theme(self):
-        for name in ("theme_7dollar_version", "theme_aeris_version", "theme_vantage_version"):
-            self.assertIn(name, self.workflow)
-            self.assertIn("${{ inputs.%s }}" % name, self.workflow)
+    def test_workflow_pins_each_theme_version_as_an_env_constant(self):
+        # Versions are fixed build-time constants, not Run workflow inputs.
+        for name, env in (
+            ("theme_7dollar_version", "THEME_7DOLLAR_VERSION"),
+            ("theme_aeris_version", "THEME_AERIS_VERSION"),
+            ("theme_vantage_version", "THEME_VANTAGE_VERSION"),
+        ):
+            self.assertNotIn(name, self.workflow)
+            self.assertIn("${{ env.%s }}" % env, self.workflow)
 
     def test_workflow_downloads_each_theme_apk_with_sha256(self):
         for repo, sha in THEME_RELEASES.items():

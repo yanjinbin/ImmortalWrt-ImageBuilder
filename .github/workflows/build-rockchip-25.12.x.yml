@@ -116,7 +116,7 @@ on:
         required: false
         default: ""
       mihomo_platform:
-        description: "mihomo 平台 (默认 arm64, 覆盖 R5C/R6S/E20C; 选 custom 时填写下方自定义平台)"
+        description: "mihomo 平台 (默认 arm64, 覆盖 R5C/R6S/E20C)"
         required: true
         type: choice
         default: "arm64"
@@ -128,11 +128,6 @@ on:
           - "armv7"
           - "riscv64"
           - "386"
-          - "custom"
-      mihomo_custom_platform:
-        description: "自定义 mihomo 平台 (选 custom 时填写, 对应 MetaCubeX releases 资产名如 mipsle-softfloat)"
-        required: false
-        default: ""
       rootfs_partsize:
         description: '选择软件包空间大小'
         required: true
@@ -143,15 +138,6 @@ on:
           - '2G'
           - '3G'
           - '4G'
-      include_docker:
-        description: |
-          是否编译 Docker 插件
-        required: true
-        default: 'no'
-        type: choice
-        options:
-          - 'yes'
-          - 'no'
       enable_pppoe:
         description: "是否启用 PPPoE 模式（账号密码可留空，刷机后填写）?"
         required: true
@@ -188,30 +174,6 @@ on:
           多把公钥用 | 分隔；留空时回退到仓库 secret SSH_PUBKEY，都没有则不预置
         required: false
         default: ""
-      nikki_version:
-        description: "OpenWrt-nikki 预编译 release: latest 或指定 release tag"
-        required: false
-        default: "prebuilt-aarch64-25.12-4b8b630"
-      uniwrt_version:
-        description: "uniwrt-luci 预编译 release: latest 或 release tag (如 prebuilt-aarch64-25.12-adef3c1)"
-        required: false
-        default: "latest"
-      footstrap_version:
-        description: "luci-theme-footstrap 预编译 release: latest 或 release tag (如 prebuilt-aarch64-25.12-eb24dd5)"
-        required: false
-        default: "latest"
-      theme_7dollar_version:
-        description: "7Dollar 主题 release: latest 或 release tag (如 v1.0.14)"
-        required: false
-        default: "v1.0.14"
-      theme_aeris_version:
-        description: "Aeris 主题 release: latest 或 release tag (如 v1.0.2)"
-        required: false
-        default: "v1.0.2"
-      theme_vantage_version:
-        description: "Vantage 主题 release: latest 或 release tag (如 v1.0.19)"
-        required: false
-        default: "v1.0.19"
       default_theme:
         description: "默认主题 (首启写入 luci.main.mediaurlbase)"
         required: true
@@ -235,11 +197,22 @@ on:
 permissions:
   contents: write
 
+# 预编译源固定版本, 不再作为 Run workflow 的可选项。
+# 升级某个源时改这里, 并同步下方 theme_sha256() 里对应 tag 的 SHA256。
+env:
+  NIKKI_VERSION: prebuilt-aarch64-25.12-4b8b630
+  UNIWRT_VERSION: latest
+  FOOTSTRAP_VERSION: latest
+  THEME_7DOLLAR_VERSION: v1.0.14
+  THEME_AERIS_VERSION: v1.0.2
+  THEME_VANTAGE_VERSION: v1.0.19
+  INCLUDE_DOCKER: "no"
+
 jobs:
   # fork 插件不再在此仓库用 SDK 编译, 统一使用各 fork 仓库自己的 prebuilt release。
   # 资产名会随包管理器/构建方式变化（tar.gz 或直接 apk），下载步骤通过 Release API
   # 按架构和 OpenWrt 版本选择资产，而不是依赖某一个历史文件名。
-  # 版本输入支持 latest 或指定 release tag; mihomo 由主 job 直接下载 MetaCubeX 预编译二进制
+  # mihomo 由主 job 直接下载 MetaCubeX 预编译二进制。
   build:
     runs-on: ubuntu-22.04
 
@@ -370,11 +343,11 @@ jobs:
             }
           }
 
-          fetch_release yanjinbin/OpenWrt-nikki "${{ inputs.nikki_version }}" \
+          fetch_release yanjinbin/OpenWrt-nikki "${{ env.NIKKI_VERSION }}" \
             '^nikki-aarch64_generic-openwrt-25\.12.*\.tar\.gz$' apk nikki.tar.gz
-          fetch_release yanjinbin/uniwrt-luci "${{ inputs.uniwrt_version }}" \
+          fetch_release yanjinbin/uniwrt-luci "${{ env.UNIWRT_VERSION }}" \
             '^(luci-theme-uniwrt-aarch64_generic-openwrt-25\.12.*\.tar\.gz|luci-theme-uniwrt-.*\.apk)$' apk uniwrt.pkg
-          fetch_release yanjinbin/luci-theme-footstrap "${{ inputs.footstrap_version }}" \
+          fetch_release yanjinbin/luci-theme-footstrap "${{ env.FOOTSTRAP_VERSION }}" \
             '^(luci-theme-footstrap-aarch64_generic-openwrt-25\.12.*\.tar\.gz|luci-theme-footstrap-.*\.apk)$' apk footstrap.pkg
           # ============= 内置主题 (红框主题集): 7Dollar / Aeris / Vantage =============
           # 三个主题都不在 ImmortalWrt 官方源里, 只能从上游 Release 取 APK; 资产名不带架构,
@@ -392,25 +365,25 @@ jobs:
             esac
           }
 
-          fetch_release itsmaiGe/luci-theme-7dollar "${{ inputs.theme_7dollar_version }}" \
+          fetch_release itsmaiGe/luci-theme-7dollar "${{ env.THEME_7DOLLAR_VERSION }}" \
             '^luci-theme-7dollar-.*\.apk$' apk theme-7dollar.pkg \
-            "$(theme_sha256 7dollar "${{ inputs.theme_7dollar_version }}")"
-          fetch_release wizcheu/luci-theme-aeris "${{ inputs.theme_aeris_version }}" \
+            "$(theme_sha256 7dollar "${{ env.THEME_7DOLLAR_VERSION }}")"
+          fetch_release wizcheu/luci-theme-aeris "${{ env.THEME_AERIS_VERSION }}" \
             '^luci-theme-aeris-.*\.apk$' apk theme-aeris.pkg \
-            "$(theme_sha256 aeris "${{ inputs.theme_aeris_version }}")"
-          fetch_release anothaDev/luci-theme-vantage "${{ inputs.theme_vantage_version }}" \
+            "$(theme_sha256 aeris "${{ env.THEME_AERIS_VERSION }}")"
+          fetch_release anothaDev/luci-theme-vantage "${{ env.THEME_VANTAGE_VERSION }}" \
             '^luci-theme-vantage-.*\.apk$' apk theme-vantage.pkg \
-            "$(theme_sha256 vantage "${{ inputs.theme_vantage_version }}")"
-          fetch_release anothaDev/luci-theme-vantage "${{ inputs.theme_vantage_version }}" \
+            "$(theme_sha256 vantage "${{ env.THEME_VANTAGE_VERSION }}")"
+          fetch_release anothaDev/luci-theme-vantage "${{ env.THEME_VANTAGE_VERSION }}" \
             '^luci-i18n-vantage-theme-zh-cn-.*\.apk$' apk theme-vantage-i18n.pkg \
-            "$(theme_sha256 vantage-i18n "${{ inputs.theme_vantage_version }}")"
+            "$(theme_sha256 vantage-i18n "${{ env.THEME_VANTAGE_VERSION }}")"
           # Vantage 的 dashboard 插件 (登录后首页的实时面板) + 插件中文语言包
-          fetch_release anothaDev/luci-theme-vantage "${{ inputs.theme_vantage_version }}" \
+          fetch_release anothaDev/luci-theme-vantage "${{ env.THEME_VANTAGE_VERSION }}" \
             '^luci-app-vantage-.*\.apk$' apk theme-vantage-app.pkg \
-            "$(theme_sha256 vantage-app "${{ inputs.theme_vantage_version }}")"
-          fetch_release anothaDev/luci-theme-vantage "${{ inputs.theme_vantage_version }}" \
+            "$(theme_sha256 vantage-app "${{ env.THEME_VANTAGE_VERSION }}")"
+          fetch_release anothaDev/luci-theme-vantage "${{ env.THEME_VANTAGE_VERSION }}" \
             '^luci-i18n-vantage-zh-cn-.*\.apk$' apk theme-vantage-app-i18n.pkg \
-            "$(theme_sha256 vantage-app-i18n "${{ inputs.theme_vantage_version }}")"
+            "$(theme_sha256 vantage-app-i18n "${{ env.THEME_VANTAGE_VERSION }}")"
           for f in /tmp/theme-*.pkg; do
             echo "主题包 $(basename "$f"): sha256=$(sha256sum "$f" | cut -d' ' -f1)"
           done
@@ -490,9 +463,6 @@ jobs:
           [ -n "$VERSION" ] || { echo "错误: mihomo 版本为空"; exit 1; }
 
           PLATFORM="${{ inputs.mihomo_platform }}"
-          if [ "$PLATFORM" = "custom" ]; then
-            PLATFORM="${{ inputs.mihomo_custom_platform }}"
-          fi
           [ -n "$PLATFORM" ] || { echo "错误: mihomo 平台为空"; exit 1; }
 
           URL="https://github.com/MetaCubeX/mihomo/releases/download/v${VERSION}/mihomo-linux-${PLATFORM}-v${VERSION}.gz"
@@ -508,7 +478,7 @@ jobs:
 
       - name: Check Docker
         run: |
-          if [[ "${{ inputs.include_docker }}" == "yes" ]]; then
+          if [[ "${{ env.INCLUDE_DOCKER }}" == "yes" ]]; then
              echo 'CUSTOM_PACKAGES="$CUSTOM_PACKAGES docker"' >> shell/apk-custom-packages.sh
              echo "✅ 已为Rockchip平台补充 docker 组件"
           fi
@@ -517,7 +487,7 @@ jobs:
       - name: Building Rockchip ImmortalWrt 25.12.x
         run: |
           profile="${{ github.event.inputs.profile }}"
-          include_docker="${{ github.event.inputs.include_docker }}"
+          include_docker="${{ env.INCLUDE_DOCKER }}"
           enable_pppoe=$(jq -r '.inputs.enable_pppoe // ""' "$GITHUB_EVENT_PATH")
           pppoe_account=$(jq -r '.inputs.pppoe_account // ""' "$GITHUB_EVENT_PATH")
           pppoe_password=$(jq -r '.inputs.pppoe_password // ""' "$GITHUB_EVENT_PATH")
@@ -611,7 +581,6 @@ jobs:
           MIHOMO_VER="${{ inputs.mihomo_version }}"
           [ "$MIHOMO_VER" = "custom" ] && MIHOMO_VER="${{ inputs.mihomo_custom_version }}"
           MIHOMO_PLAT="${{ inputs.mihomo_platform }}"
-          [ "$MIHOMO_PLAT" = "custom" ] && MIHOMO_PLAT="${{ inputs.mihomo_custom_platform }}"
 
           BODY="${{ github.workspace }}/release-body.md"
           {
@@ -629,7 +598,7 @@ jobs:
             echo "- 登录用户名: root"
             echo "- 登录密码: 666666"
             echo "- 固件空间: ${{ inputs.rootfs_partsize }}"
-            echo "- Docker: ${{ inputs.include_docker }}"
+            echo "- Docker: ${{ env.INCLUDE_DOCKER }}"
             echo "- PPPoE: ${{ inputs.enable_pppoe }}"
             if [[ "${{ inputs.enable_pppoe }}" == "yes" ]]; then
               # 凭据只回显账号前 4 位，密码一律不写进 Release 说明
@@ -667,7 +636,7 @@ jobs:
             echo "- 默认主题: ${{ inputs.default_theme }}"
             echo "- 内置主题: luci-theme-7dollar @ $THEME_7DOLLAR_TAG / luci-theme-aeris @ $THEME_AERIS_TAG / luci-theme-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包)"
             echo "- Vantage 面板: luci-app-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包)，登录后首页为实时网络面板"
-            echo "- 预编译源: nikki ${{ inputs.nikki_version }} / uniwrt ${{ inputs.uniwrt_version }} / footstrap ${{ inputs.footstrap_version }} / 7dollar ${{ inputs.theme_7dollar_version }} / aeris ${{ inputs.theme_aeris_version }} / vantage ${{ inputs.theme_vantage_version }}"
+            echo "- 预编译源: nikki ${{ env.NIKKI_VERSION }} / uniwrt ${{ env.UNIWRT_VERSION }} / footstrap ${{ env.FOOTSTRAP_VERSION }} / 7dollar ${{ env.THEME_7DOLLAR_VERSION }} / aeris ${{ env.THEME_AERIS_VERSION }} / vantage ${{ env.THEME_VANTAGE_VERSION }}"
             echo "- 统计: luci-app-statistics (CPU/内存/负载/接口流量/磁盘/CPU+GPU温度)"
             echo "- 流量监控: luci-app-bandix-plus (多接口流量监控, timsaya 官方 APK)"
             echo "- 扩容: luci-app-partexp"
