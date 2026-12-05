@@ -126,9 +126,10 @@ class DefaultThemeTest(unittest.TestCase):
         self.script_source = (ROOT / "files/etc/uci-defaults/97-luci-theme.sh").read_text(encoding="utf-8")
 
     def test_workflow_defaults_to_vantage(self):
-        self.assertIn("default_theme:", self.workflow)
-        self.assertIn('default: "vantage"', self.workflow)
-        self.assertIn('-e DEFAULT_THEME="${{ inputs.default_theme }}"', self.workflow)
+        # The default theme is a fixed build constant, not a Run workflow input.
+        self.assertNotIn("default_theme:", self.workflow)
+        self.assertIn("DEFAULT_THEME: vantage", self.workflow)
+        self.assertIn('-e DEFAULT_THEME="${{ env.DEFAULT_THEME }}"', self.workflow)
 
     def test_build_writes_the_theme_choice(self):
         self.assertIn('DEFAULT_THEME="${DEFAULT_THEME:-vantage}"', self.build)

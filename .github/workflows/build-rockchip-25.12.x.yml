@@ -174,25 +174,6 @@ on:
           多把公钥用 | 分隔；留空时回退到仓库 secret SSH_PUBKEY，都没有则不预置
         required: false
         default: ""
-      default_theme:
-        description: "默认主题 (首启写入 luci.main.mediaurlbase)"
-        required: true
-        default: "vantage"
-        type: choice
-        options:
-          - vantage
-          - 7dollar
-          - aeris
-          - footstrap
-          - bootstrap
-      include_geox:
-        description: "是否内置 geox 数据集 (geoip/geosite/mmdb)"
-        required: true
-        default: "yes"
-        type: choice
-        options:
-          - "yes"
-          - "no"
 
 permissions:
   contents: write
@@ -207,6 +188,8 @@ env:
   THEME_AERIS_VERSION: v1.0.2
   THEME_VANTAGE_VERSION: v1.0.19
   INCLUDE_DOCKER: "no"
+  DEFAULT_THEME: vantage
+  INCLUDE_GEOX: "yes"
 
 jobs:
   # fork 插件不再在此仓库用 SDK 编译, 统一使用各 fork 仓库自己的 prebuilt release。
@@ -521,7 +504,7 @@ jobs:
               -v "${{ github.workspace }}/rockchip/build25.sh:/home/build/immortalwrt/build.sh" \
               -e PROFILE=$profile \
               -e INCLUDE_DOCKER=$include_docker \
-              -e INCLUDE_GEOX="${{ inputs.include_geox }}" \
+              -e INCLUDE_GEOX="${{ env.INCLUDE_GEOX }}" \
               -e BUILD_COMMIT="${{ github.sha }}" \
               -e LOGIN_DAYS="${{ inputs.login_days }}" \
               -e ROOTFS_PARTSIZE=$ROOTFS_SIZE \
@@ -529,7 +512,7 @@ jobs:
               -e PPPOE_ACCOUNT="$pppoe_account" \
               -e PPPOE_PASSWORD="$pppoe_password" \
               -e ENABLE_IPV6="${{ inputs.enable_ipv6 }}" \
-              -e DEFAULT_THEME="${{ inputs.default_theme }}" \
+              -e DEFAULT_THEME="${{ env.DEFAULT_THEME }}" \
               -e NIKKI_SUBSCRIPTION_URL="${{ secrets.NIKKI_SUBSCRIPTION_URL }}" \
           immortalwrt/imagebuilder:rockchip-armv8-openwrt-${luci_version} /bin/bash /home/build/immortalwrt/build.sh
         
@@ -627,13 +610,13 @@ jobs:
             echo "- nikki 预置: 订阅地址由仓库 secret 注入、首启写入 uci 并开机启用（地址不写入仓库）"
             echo "- 代理: Momo v1.2.1 (官方 APK) + sing-box (ImmortalWrt 软件源)，默认关闭；与 Nikki 按需择一启用"
             echo "- 游戏加速: luci-app-uugamebooster 1.1-r2 (lmq8267 官方 APK，修复离线安装脚本)，默认关闭；启用时下载网易 UU 二进制"
-            if [ "${{ inputs.include_geox }}" = "yes" ]; then
+            if [ "${{ env.INCLUDE_GEOX }}" = "yes" ]; then
               echo "- 代理数据: 内置 geoip.dat / geosite.dat / country.mmdb / ASN.mmdb (构建时原生直连下载)"
             else
               echo "- 代理数据: 未内置 (运行时按需下载)"
             fi
             echo "- 主题: luci-theme-uniwrt @ $UNIWRT_COMMIT / luci-theme-footstrap @ $FOOTSTRAP_COMMIT (内置 cats/dinos 壁纸) / luci-theme-openwrt (imm 官方)"
-            echo "- 默认主题: ${{ inputs.default_theme }}"
+            echo "- 默认主题: ${{ env.DEFAULT_THEME }}"
             echo "- 内置主题: luci-theme-7dollar @ $THEME_7DOLLAR_TAG / luci-theme-aeris @ $THEME_AERIS_TAG / luci-theme-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包)"
             echo "- Vantage 面板: luci-app-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包)，登录后首页为实时网络面板"
             echo "- 预编译源: nikki ${{ env.NIKKI_VERSION }} / uniwrt ${{ env.UNIWRT_VERSION }} / footstrap ${{ env.FOOTSTRAP_VERSION }} / 7dollar ${{ env.THEME_7DOLLAR_VERSION }} / aeris ${{ env.THEME_AERIS_VERSION }} / vantage ${{ env.THEME_VANTAGE_VERSION }}"
