@@ -423,6 +423,9 @@ jobs:
             e63161f9cc178751a38a09a15d3fddf5d88724ee6deca98438efbdfcdc68c20e \
             "$UU_PACKAGE" | sha256sum -c -
           cp "$UU_PACKAGE" "${{ github.workspace }}/fork-packages/"
+          # Release 说明里的版本从真实文件名取，避免手写版本号与固件不符。
+          UU_PACKAGE_NAME="$(basename "$UU_PACKAGE" .apk)"
+          echo "UU_PACKAGE_NAME=$UU_PACKAGE_NAME" >> "$GITHUB_ENV"
 
           NIKKI_COMMIT="$(cat /tmp/nikki.tar.gz.d/commit.txt 2>/dev/null | cut -c1-7 || true)"
           UNIWRT_COMMIT="$(cat /tmp/uniwrt.pkg.d/commit.txt 2>/dev/null | cut -c1-7 || true)"
@@ -431,6 +434,13 @@ jobs:
           [ -n "$UNIWRT_COMMIT" ] || UNIWRT_COMMIT="$(cat /tmp/uniwrt.pkg.tag)"
           [ -n "$FOOTSTRAP_COMMIT" ] || FOOTSTRAP_COMMIT="$(cat /tmp/footstrap.pkg.tag)"
           NIKKI_VER="$(find "${{ github.workspace }}/fork-packages" -maxdepth 1 -name 'nikki-*.apk' -exec basename {} \; 2>/dev/null | sed -nE 's/.*nikki-([^/]*)\.apk/\1/p' | head -1)"
+          # Release 说明要写实际下载到的 tag，而不是表单里的 latest。
+          UNIWRT_TAG="$(cat /tmp/uniwrt.pkg.tag 2>/dev/null || echo latest)"
+          FOOTSTRAP_TAG="$(cat /tmp/footstrap.pkg.tag 2>/dev/null || echo latest)"
+          NIKKI_TAG="$(cat /tmp/nikki.tar.gz.tag 2>/dev/null || echo latest)"
+          echo "UNIWRT_TAG=$UNIWRT_TAG" >> "$GITHUB_ENV"
+          echo "FOOTSTRAP_TAG=$FOOTSTRAP_TAG" >> "$GITHUB_ENV"
+          echo "NIKKI_TAG=$NIKKI_TAG" >> "$GITHUB_ENV"
           LUCI_NIKKI_VER="$(find "${{ github.workspace }}/fork-packages" -maxdepth 1 -name 'luci-app-nikki-*.apk' -exec basename {} \; 2>/dev/null | sed -nE 's/.*nikki-([^/]*)\.apk/\1/p' | head -1)"
           echo "NIKKI_COMMIT=${NIKKI_COMMIT:-latest}" >> "$GITHUB_ENV"
           echo "UNIWRT_COMMIT=${UNIWRT_COMMIT:-latest}" >> "$GITHUB_ENV"
@@ -607,6 +617,7 @@ jobs:
           set -euo pipefail
 
           PROFILE="${{ github.event.inputs.profile }}"
+          mapfile -t manifests < <(find bin/targets/rockchip/armv8 -maxdepth 1 -name '*.manifest')
           case "$PROFILE" in
             friendlyarm_nanopi-r5c) DEV="FriendlyARM NanoPi R5C" ;;
             friendlyarm_nanopi-r5s) DEV="FriendlyARM NanoPi R5S" ;;
@@ -664,27 +675,28 @@ jobs:
             fi
             echo ""
             echo "## 🧩 已集成插件/主题"
-            echo "- 代理: nikki ($NIKKI_VER) @ $NIKKI_COMMIT + luci-app-nikki ($LUCI_NIKKI_VER) + mihomo (MetaCubeX 预编译) (fork 魔改: 按星期和时间更新订阅/代理组定时切换/批量上传/重载清连接)"
+            echo "- 代理: nikki $NIKKI_VER (预编译 $NIKKI_TAG) + luci-app-nikki $LUCI_NIKKI_VER + mihomo (MetaCubeX 预编译)"
             if [ "${NIKKI_SUB_BAKED}" = "yes" ]; then
               echo "- nikki 预置: 已内置订阅地址并开机启用（本 Release 含令牌，请勿公开分发）"
             else
               echo "- nikki 预置: 只启用服务，不含订阅地址；刷机后在 LuCI 或运行脚本里添加订阅"
             fi
             echo "- 代理: Momo v1.2.1 (官方 APK) + sing-box (ImmortalWrt 软件源)，默认关闭；与 Nikki 按需择一启用"
-            echo "- 游戏加速: luci-app-uugamebooster 1.1-r2 (lmq8267 官方 APK，修复离线安装脚本)，默认关闭；启用时下载网易 UU 二进制"
+            echo "- 游戏加速: $UU_PACKAGE_NAME (lmq8267 官方 APK，修复离线安装脚本)，默认关闭；启用时下载网易 UU 二进制"
             if [ "${{ env.INCLUDE_GEOX }}" = "yes" ]; then
               echo "- 代理数据: 内置 geoip.dat / geosite.dat / country.mmdb / ASN.mmdb (构建时原生直连下载)"
             else
               echo "- 代理数据: 未内置 (运行时按需下载)"
             fi
-            echo "- 主题: luci-theme-uniwrt @ $UNIWRT_COMMIT / luci-theme-footstrap @ $FOOTSTRAP_COMMIT (内置 cats/dinos 壁纸) / luci-theme-openwrt (imm 官方)"
+            echo "- 主题: luci-theme-uniwrt @ $UNIWRT_TAG / luci-theme-footstrap @ $FOOTSTRAP_TAG (内置 cats/dinos 壁纸) / luci-theme-openwrt (imm 官方)"
             echo "- 默认主题: ${{ env.DEFAULT_THEME }}"
             echo "- 内置主题: luci-theme-7dollar @ $THEME_7DOLLAR_TAG / luci-theme-aeris @ $THEME_AERIS_TAG / luci-theme-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包)"
             echo "- Vantage 面板: luci-app-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包)，登录后首页为实时网络面板"
-            echo "- 预编译源: nikki ${{ env.NIKKI_VERSION }} / uniwrt ${{ env.UNIWRT_VERSION }} / footstrap ${{ env.FOOTSTRAP_VERSION }} / 7dollar ${{ env.THEME_7DOLLAR_VERSION }} / aeris ${{ env.THEME_AERIS_VERSION }} / vantage ${{ env.THEME_VANTAGE_VERSION }}"
-            echo "- 统计: luci-app-statistics (CPU/内存/负载/接口流量/磁盘/CPU+GPU温度)"
-            echo "- 流量监控: luci-app-bandix-plus (多接口流量监控, timsaya 官方 APK)"
-            echo "- 扩容: luci-app-partexp"
+            # 版本号一律从固件 manifest 读，不手写，避免与固件内容不一致。
+            manifest_for() { awk -v p="$1" '$1 == p { print $3; exit }' "${manifests[@]}"; }
+            echo "- 流量监控: luci-app-bandix-plus $(manifest_for luci-app-bandix-plus) (多接口流量监控, timsaya 官方 APK)"
+            echo "- 扩容: luci-app-partexp $(manifest_for luci-app-partexp)"
+            echo "- 统计: luci-app-statistics $(manifest_for luci-app-statistics) (CPU/内存/负载/接口流量/磁盘/CPU+GPU温度)"
             echo ""
             echo "## 📦 固件文件"
             ls -lh "${{ github.workspace }}/bin/targets/rockchip/armv8/"*.img.gz 2>/dev/null \
