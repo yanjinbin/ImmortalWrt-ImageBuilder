@@ -23,12 +23,19 @@ class NikkiPresetTest(unittest.TestCase):
         self.assertIn("/files/etc/nikki-subscription-url", self.build)
         self.assertIn("chmod 600 /home/build/immortalwrt/files/etc/nikki-subscription-url", self.build)
 
-    def test_workflow_passes_the_secret(self):
-        self.assertIn('-e NIKKI_SUBSCRIPTION_URL="${{ secrets.NIKKI_SUBSCRIPTION_URL }}"', self.workflow)
+    def test_workflow_passes_the_secret_only_behind_an_opt_in(self):
+        # Releases are public, so the token must stay opt-in and default off.
+        self.assertIn(
+            "NIKKI_SUBSCRIPTION_URL: ${{ vars.SUBSCRIPTION_BAKE_TOKEN == 'yes' "
+            "&& secrets.NIKKI_SUBSCRIPTION_URL || '' }}",
+            self.workflow,
+        )
+        self.assertIn('-e NIKKI_SUBSCRIPTION_URL="${NIKKI_SUBSCRIPTION_URL}"', self.workflow)
 
-    def test_release_is_a_draft(self):
-        # The image carries the subscription token; a public release would leak it.
-        self.assertIn("draft: true", self.workflow)
+    def test_release_is_public(self):
+        # Safe because the token is no longer baked in by default.
+        self.assertIn("draft: false", self.workflow)
+        self.assertNotIn("draft: true", self.workflow)
 
     def test_no_subscription_url_is_committed(self):
         # The bearer token must not live in the repository.
