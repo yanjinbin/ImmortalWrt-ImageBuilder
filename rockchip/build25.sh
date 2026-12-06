@@ -177,27 +177,34 @@ if [ -z "$CARBON_THEME_APK" ]; then
 fi
 
 # 外层是 ipk (gzip 包) 时先解开再取同名成员; 25.12 的 apk v3 原样打包, tar 一次就能取到。
-# -o: BSD 和 GNU tar 都能按成员名取文件。结果落在变量里, 避免失败分支的半截 tar 流被当成公钥。
+# -o / --wildcards 按成员名取文件: BSD tar 认 -o, GNU tar 认 --wildcards (认不出 -o, 建不了
+# 构建机上的 /usr/share/... 路径)。GNU 分支写进临时文件而不是管道, 避免 tar 在写失败后
+# 仍以 0 退出导致空公钥被当成成功。
+CARBON_KEY_TMP="$(mktemp -d)"
 carbon_key_data() {
     tar -xzOf "$CARBON_THEME_APK" -o '*/usr/share/carbon/keys/carbon-apk.pem' 2>/dev/null && return 0
-    tar -xzOf "$CARBON_THEME_APK" -o '*/data.tar.gz' 2>/dev/null \
-      | tar -xzO '*/usr/share/carbon/keys/carbon-apk.pem' 2>/dev/null
+    tar -xzOf "$CARBON_THEME_APK" --wildcards '*/usr/share/carbon/keys/carbon-apk.pem' \
+      > "$CARBON_KEY_TMP/key.pem" 2>/dev/null && return 0
+    tar -xzOf "$CARBON_THEME_APK" --wildcards '*/data.tar.gz' 2>/dev/null \
+      > "$CARBON_KEY_TMP/data.tar.gz" || return 1
+    tar -xzOf "$CARBON_KEY_TMP/data.tar.gz" --wildcards '*/usr/share/carbon/keys/carbon-apk.pem'
 }
 CARBON_KEY_DATA="$(carbon_key_data)" || {
     echo "错误: 无法从 luci-theme-carbon APK 提取签名公钥, 终止构建"
+    rm -rf "$CARBON_KEY_TMP"
     exit 1
 }
-CARBON_KEY_FILE="$(mktemp)"
+CARBON_KEY_FILE="$CARBON_KEY_TMP/key.pem"
 printf '%s\n' "$CARBON_KEY_DATA" > "$CARBON_KEY_FILE"
 printf '%s  %s\n' "$CARBON_KEY_SHA256" "$CARBON_KEY_FILE" | sha256sum -c - || {
     echo "错误: Carbon APK 内的公钥与预期不一致, 终止构建"
-    rm -f "$CARBON_KEY_FILE"
+    rm -rf "$CARBON_KEY_TMP"
     exit 1
 }
 # ImageBuilder 的 Makefile 固定用 $(TOPDIR)/keys 作 host apk 的密钥目录 (APK_KEYS), 放这里才生效
 mkdir -p "$APK_KEYS_DIR"
 cp -f "$CARBON_KEY_FILE" "$APK_KEYS_DIR/carbon-apk.pem"
-rm -f "$CARBON_KEY_FILE"
+rm -rf "$CARBON_KEY_TMP"
 echo "✅ 已信任 Carbon 主题签名公钥 (${APK_KEYS_DIR}/carbon-apk.pem)"
 
 # ============= Footstrap 壁纸保护 (cats / dinos) =============
