@@ -209,29 +209,14 @@ python3 shell/repair-uugamebooster.py \
 rm -f /home/build/immortalwrt/packages/luci-app-uugamebooster-1.1-r1.apk
 
 # ============= 内置 geox 数据集 (geoip/geosite/mmdb, 给 nikki/mihomo 首次启动免下载) =============
-# 是否内置由 workflow 的 INCLUDE_GEOX 控制 (默认 yes);
-# mihomo 以 -d /etc/nikki/run 启动, 数据文件直接放在该目录;
-# 构建脚本内使用原生直连地址下载, 不加 ghproxy 等代理前缀
-if [ "${INCLUDE_GEOX:-yes}" = "yes" ]; then
-    NIKKI_RUN_DIR="/home/build/immortalwrt/files/etc/nikki/run"
-    mkdir -p "$NIKKI_RUN_DIR"
-    wget -q --timeout=60 -t 3 "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat" -O "$NIKKI_RUN_DIR/geoip.dat"
-    wget -q --timeout=60 -t 3 "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat" -O "$NIKKI_RUN_DIR/geosite.dat"
-    wget -q --timeout=60 -t 3 "https://github.com/Loyalsoldier/geoip/releases/latest/download/Country.mmdb" -O "$NIKKI_RUN_DIR/country.mmdb"
-    # mihomo 1.19 的 geox-url 多了 asn 这一项 (GEOIP/ASN 规则用), 不预置会在首启联网抓 ~9MB。
-    # 与 mihomo 默认 geox-url.asn 同一个文件, 直接取 Loyalsoldier 的 release 分支。
-    wget -q --timeout=120 -t 3 "https://raw.githubusercontent.com/Loyalsoldier/geoip/release/GeoLite2-ASN.mmdb" -O "$NIKKI_RUN_DIR/ASN.mmdb"
-    for f in geoip.dat geosite.dat country.mmdb ASN.mmdb; do
-        if [ ! -s "$NIKKI_RUN_DIR/$f" ]; then
-            echo "错误: geox 数据集 $f 下载失败或为空, 终止构建"
-            exit 1
-        fi
-    done
-    echo "✅ 已内置 geox 数据集 (给 nikki):"
-    ls -lah "$NIKKI_RUN_DIR"
-else
-    echo "⚪️ 未内置 geox 数据集 (INCLUDE_GEOX=no)"
-fi
+# 取 latest release 并校验 sha256sum / 数据年龄, 详见 shell/nikki-geox.sh。
+# 版本写入构建信息文件, 由 workflow 读进 Release 说明。
+source shell/nikki-geox.sh
+bake_nikki_geox /home/build/immortalwrt/files || exit 1
+{
+    echo "GEOX_DAT_TAG=${GEOX_DAT_TAG:-none}"
+    echo "GEOX_MMDB_TAG=${GEOX_MMDB_TAG:-none}"
+} > /home/build/immortalwrt/files/etc/nikki-geox-version
 
 # ============= 内置 zashboard 面板 (nikki external-ui, 首启免联网) =============
 source shell/nikki-ui.sh
