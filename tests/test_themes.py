@@ -10,8 +10,11 @@ WORKFLOW = ROOT / ".github/workflows/build-rockchip-25.12.x.yml"
 
 THEME_RELEASES = {
     "wizcheu/luci-theme-aeris": "b1bfff20f9a847eca0233a67631363247136705afbc297d35cee82fc194df859",
+    "mrjoechen/luci-theme-carbon": "75c7829b48c89cc25c3d74006b70ca840a8ad9e9b91fb13bc42e1844cf2ba953",
     "anothaDev/luci-theme-vantage": "0cc00d0d7dce4fb816437833f1ab99ed2d71fa2a58fe119281dd3bfbf95689d1",
 }
+
+CARBON_KEY_SHA256 = "c5187568040b024559e6dddbd752c4661455b0ccfb94a66b013f05eb28ef9a0b"
 
 
 class BuiltinThemeTest(unittest.TestCase):
@@ -23,10 +26,16 @@ class BuiltinThemeTest(unittest.TestCase):
         # Versions are fixed build-time constants, not Run workflow inputs.
         for name, env in (
             ("theme_aeris_version", "THEME_AERIS_VERSION"),
+            ("theme_carbon_version", "THEME_CARBON_VERSION"),
             ("theme_vantage_version", "THEME_VANTAGE_VERSION"),
         ):
             self.assertNotIn(name, self.workflow)
             self.assertIn("${{ env.%s }}" % env, self.workflow)
+
+    def test_vantage_stays_the_default_and_is_not_upgraded(self):
+        # Adding Carbon must not move the default theme or bump Vantage.
+        self.assertIn("DEFAULT_THEME: vantage", self.workflow)
+        self.assertIn("THEME_VANTAGE_VERSION: v1.0.19", self.workflow)
 
     def test_workflow_downloads_each_theme_apk_with_sha256(self):
         for repo, sha in THEME_RELEASES.items():
@@ -63,9 +72,28 @@ class BuiltinThemeTest(unittest.TestCase):
         self.assertIn('PACKAGES="$PACKAGES luci-app-vantage luci-i18n-vantage-zh-cn"', self.build)
 
     def test_build_installs_themes(self):
-        for package in ("luci-theme-aeris", "luci-theme-vantage"):
+        for package in ("luci-theme-aeris", "luci-theme-carbon", "luci-theme-vantage"):
             self.assertIn('PACKAGES="$PACKAGES %s' % package, self.build)
         self.assertIn("luci-i18n-vantage-theme-zh-cn", self.build.split('PACKAGES="$PACKAGES luci-theme-vantage')[1].split("\n")[0])
+
+    def test_carbon_apk_is_taken_verbatim_by_its_own_name(self):
+        # Carbon ships APKs signed with its own key, named luci-theme-carbon-<ver>-r1.apk;
+        # the pattern must not match the ipk or the script bundle.
+        self.assertIn(
+            "'^luci-theme-carbon-[0-9].*\\.apk$' apk theme-carbon.pkg", self.workflow)
+
+    def test_carbon_signing_key_is_trusted_before_the_build(self):
+        # Importing the APK is not enough: apk also needs the public key in its key dir.
+        self.assertIn('name \'luci-theme-carbon-[0-9]*.apk\'', self.build)
+        self.assertIn(CARBON_KEY_SHA256, self.build)
+        self.assertIn('APK_KEYS_DIR="/home/build/immortalwrt/keys"', self.build)
+        self.assertIn("carbon-apk.pem", self.build)
+        self.assertIn("-o '*/usr/share/carbon/keys/carbon-apk.pem'", self.build)
+
+    def test_missing_carbon_package_fails_the_build(self):
+        # A silent fallback would ship without Carbon while the release notes claim it.
+        self.assertIn("未找到 luci-theme-carbon APK", self.build)
+        self.assertIn("grep -q '^luci-theme-carbon - '", self.workflow)
 
 
 class FootstrapWallpaperTest(unittest.TestCase):
@@ -131,7 +159,7 @@ class DefaultThemeTest(unittest.TestCase):
     def test_build_writes_the_theme_choice(self):
         self.assertIn('DEFAULT_THEME="${DEFAULT_THEME:-vantage}"', self.build)
         self.assertIn("/files/etc/luci-default-theme", self.build)
-        for theme in ("vantage", "aeris", "footstrap", "bootstrap"):
+        for theme in ("vantage", "aeris", "carbon", "footstrap", "bootstrap"):
             self.assertIn(theme, self.build)
 
     def run_theme_script(self, default_theme=None, installed=("vantage",)):

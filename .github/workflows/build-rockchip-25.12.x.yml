@@ -164,6 +164,7 @@ env:
   UNIWRT_VERSION: latest
   FOOTSTRAP_VERSION: latest
   THEME_AERIS_VERSION: v1.0.2
+  THEME_CARBON_VERSION: v1.2.2
   THEME_VANTAGE_VERSION: v1.0.19
   INCLUDE_DOCKER: "no"
   DEFAULT_THEME: vantage
@@ -380,13 +381,14 @@ jobs:
             '^(luci-theme-uniwrt-aarch64_generic-openwrt-25\.12.*\.tar\.gz|luci-theme-uniwrt-.*\.apk)$' apk uniwrt.pkg
           fetch_release yanjinbin/luci-theme-footstrap "${{ env.FOOTSTRAP_VERSION }}" \
             '^(luci-theme-footstrap-aarch64_generic-openwrt-25\.12.*\.tar\.gz|luci-theme-footstrap-.*\.apk)$' apk footstrap.pkg
-          # ============= 内置主题: Aeris / Vantage =============
-          # 这两个主题都不在 ImmortalWrt 官方源里, 只能从上游 Release 取 APK; 资产名不带架构,
+          # ============= 内置主题: Aeris / Carbon / Vantage =============
+          # 这些主题都不在 ImmortalWrt 官方源里, 只能从上游 Release 取 APK; 资产名不带架构,
           # 校验 SHA256 后随 fork 插件一起导入 packages/, 由 build25.sh 写进 PACKAGES。
           # 已固定的 tag 走 SHA256 校验; 选 latest 或新 tag 时不强制校验, 只打印实际哈希。
           theme_sha256() {
             case "$1:$2" in
               aeris:v1.0.2)           echo b1bfff20f9a847eca0233a67631363247136705afbc297d35cee82fc194df859 ;;
+              carbon:v1.2.2)          echo 75c7829b48c89cc25c3d74006b70ca840a8ad9e9b91fb13bc42e1844cf2ba953 ;;
               vantage:v1.0.19)        echo 0cc00d0d7dce4fb816437833f1ab99ed2d71fa2a58fe119281dd3bfbf95689d1 ;;
               vantage-i18n:v1.0.19)   echo 3b7042c3fee7ffe79e07e726e44bd4e2f48b199918f35666263436049f947578 ;;
               vantage-app:v1.0.19)    echo 76b6353683bce164e7893e6bc6be8a1fd91f5a683e8c3148ecb37cf87273570b ;;
@@ -398,6 +400,12 @@ jobs:
           fetch_release wizcheu/luci-theme-aeris "${{ env.THEME_AERIS_VERSION }}" \
             '^luci-theme-aeris-.*\.apk$' apk theme-aeris.pkg \
             "$(theme_sha256 aeris "${{ env.THEME_AERIS_VERSION }}")"
+          # Carbon 的 APK 用上游自己的密钥签名, 不能用镜像 builder 的临时密钥重签, 所以按原包
+          # 导入; builder 需要同时信任 Carbon 公钥 (由 build25.sh 写入签名密钥目录)。
+          # 命名是 luci-theme-carbon-<ver>-r1.apk, 与 feeds 包的 <ver>~<hash> 不同, 不会撞版本。
+          fetch_release mrjoechen/luci-theme-carbon "${{ env.THEME_CARBON_VERSION }}" \
+            '^luci-theme-carbon-[0-9].*\.apk$' apk theme-carbon.pkg \
+            "$(theme_sha256 carbon "${{ env.THEME_CARBON_VERSION }}")"
           fetch_release anothaDev/luci-theme-vantage "${{ env.THEME_VANTAGE_VERSION }}" \
             '^luci-theme-vantage-.*\.apk$' apk theme-vantage.pkg \
             "$(theme_sha256 vantage "${{ env.THEME_VANTAGE_VERSION }}")"
@@ -446,6 +454,7 @@ jobs:
           echo "UNIWRT_COMMIT=${UNIWRT_COMMIT:-latest}" >> "$GITHUB_ENV"
           echo "FOOTSTRAP_COMMIT=${FOOTSTRAP_COMMIT:-latest}" >> "$GITHUB_ENV"
           echo "THEME_AERIS_TAG=$(cat /tmp/theme-aeris.pkg.tag 2>/dev/null || echo latest)" >> "$GITHUB_ENV"
+          echo "THEME_CARBON_TAG=$(cat /tmp/theme-carbon.pkg.tag 2>/dev/null || echo latest)" >> "$GITHUB_ENV"
           echo "THEME_VANTAGE_TAG=$(cat /tmp/theme-vantage.pkg.tag 2>/dev/null || echo latest)" >> "$GITHUB_ENV"
           echo "NIKKI_VER=${NIKKI_VER:-unknown}" >> "$GITHUB_ENV"
           echo "LUCI_NIKKI_VER=${LUCI_NIKKI_VER:-unknown}" >> "$GITHUB_ENV"
@@ -588,6 +597,9 @@ jobs:
             grep -q '^luci-app-nikki - ' "$manifest"
             grep -q '^bandix-plus - ' "$manifest"
             grep -q '^luci-app-bandix-plus - ' "$manifest"
+            grep -q '^luci-theme-vantage - ' "$manifest"
+            grep -q '^luci-theme-carbon - ' "$manifest" \
+              || { echo "错误: 固件缺少 luci-theme-carbon (签名公钥未信任或 APK 未导入)" >&2; exit 1; }
           done
           if jq -e '.inputs.enable_pppoe == "yes" and (.inputs.pppoe_account // "") == ""' \
             "$GITHUB_EVENT_PATH" >/dev/null; then
@@ -687,7 +699,7 @@ jobs:
             fi
             echo "- 主题: luci-theme-uniwrt @ $UNIWRT_TAG / luci-theme-footstrap @ $FOOTSTRAP_TAG (内置 cats/dinos 壁纸) / luci-theme-openwrt (imm 官方)"
             echo "- 默认主题: ${{ env.DEFAULT_THEME }}"
-            echo "- 内置主题: luci-theme-aeris @ $THEME_AERIS_TAG / luci-theme-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包)"
+            echo "- 内置主题: luci-theme-aeris @ $THEME_AERIS_TAG / luci-theme-carbon @ $THEME_CARBON_TAG / luci-theme-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包)"
             echo "- Vantage 面板: luci-app-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包)，登录后首页为实时网络面板"
             # 版本号一律从固件 manifest 读，不手写，避免与固件内容不一致。
             manifest_for() { awk -v p="$1" '$1 == p { print $3; exit }' "${manifests[@]}"; }

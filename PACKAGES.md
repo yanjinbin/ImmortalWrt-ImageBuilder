@@ -22,6 +22,7 @@
 | luci-theme-openwrt             | OpenWrt 官方主题 (imm 仓库内) | [ImmortalWrt luci feed](https://downloads.immortalwrt.org)                                             |
 | luci-theme-7dollar             | 7Dollar 主题 (上游 Release v1.0.14, SHA256 校验) | [itsmaiGe/luci-theme-7dollar](https://github.com/itsmaiGe/luci-theme-7dollar)                     |
 | luci-theme-aeris               | Aeris 主题 (上游 Release v1.0.2, SHA256 校验) | [wizcheu/luci-theme-aeris](https://github.com/wizcheu/luci-theme-aeris)                           |
+| luci-theme-carbon              | Carbon 主题 (上游 Release v1.2.2, SHA256 校验; 上游自有签名密钥) | [mrjoechen/luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon)        |
 | luci-theme-vantage             | Vantage 主题 (上游 Release v1.0.19, SHA256 校验; 含中文语言包) | [anothaDev/luci-theme-vantage](https://github.com/anothaDev/luci-theme-vantage)        |
 | luci-app-vantage               | Vantage 实时网络面板 (登录后首页; 上游 Release v1.0.19, 含中文语言包) | [anothaDev/luci-theme-vantage](https://github.com/anothaDev/luci-theme-vantage) |
 | luci-app-statistics            | 流量统计 (imm 仓库内)    | [ImmortalWrt luci feed](https://downloads.immortalwrt.org)                                             |
@@ -42,5 +43,6 @@
 > fork 插件（nikki / luci-theme-uniwrt / luci-theme-footstrap）由各 fork 仓库的 prebuilt release 提供，
 > 固件构建时可选 latest 或指定 release tag（标签即 commit hash），实际版本以对应 Release 说明为准，本表为当前快照。
 >
-> 7Dollar / Aeris / Vantage 只在各自的 GitHub Release 发布（不在 ImmortalWrt 源内），工作流按 tag 下载并校验 SHA256；
+> 7Dollar / Aeris / Carbon / Vantage 只在各自的 GitHub Release 发布（不在 ImmortalWrt 源内），工作流按 tag 下载并校验 SHA256；
+> Carbon 的 APK 用上游自己的密钥签名，构建时从包内取公钥、按 SHA256 校验后写入 ImageBuilder 的 `keys/`，不关闭签名校验。
 > luci-theme-footstrap 使用 fork 预编译包并在构建时重打包抬高版本号（官方 feeds 包不含 cats/dinos 内置壁纸），构建前后双重校验。

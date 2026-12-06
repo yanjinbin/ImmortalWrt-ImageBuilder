@@ -28,11 +28,12 @@ echo "LuCI 登录时长预置为 ${LOGIN_DAYS} 天"
 
 # 默认主题：由 files/etc/uci-defaults/97-luci-theme.sh 在首启读取该文件后写入 luci.main。
 # 预置主题必须在固件里真的存在，否则首启会回退到 Footstrap/Bootstrap。
+# 它同时盖掉 Carbon 等上游主题 uci-defaults 自行设置的默认主题。
 DEFAULT_THEME="${DEFAULT_THEME:-vantage}"
 case "$DEFAULT_THEME" in
-    vantage|aeris|footstrap|bootstrap) ;;
+    vantage|aeris|carbon|footstrap|bootstrap) ;;
     *)
-        echo "错误: DEFAULT_THEME 只支持 vantage/aeris/footstrap/bootstrap, 当前: $DEFAULT_THEME"
+        echo "错误: DEFAULT_THEME 只支持 vantage/aeris/carbon/footstrap/bootstrap, 当前: $DEFAULT_THEME"
         exit 1
         ;;
 esac
@@ -162,6 +163,43 @@ else
     echo "⚠️ 未挂载 fork-packages 目录, 跳过 fork 插件导入"
 fi
 
+# ============= Carbon 主题签名公钥 =============
+# 上游 Carbon 用自己的密钥签名 APK, 公钥也捆在包里; 只导入包不会导入公钥。ImageBuilder 的
+# package_install 用 host apk 校验每个包的签名, 不信任就会被拒。镜像自带的 ImageBuilder
+# Makefile 把 host apk 的密钥目录写成 $(TOPDIR)/keys (APK_KEYS), 公钥按 SHA256 校验后放进去,
+# 只增加对 Carbon 这一个密钥的信任, 其它包照常校验。
+CARBON_THEME_APK="$(find /home/build/immortalwrt/packages -maxdepth 1 -name 'luci-theme-carbon-[0-9]*.apk' -print -quit)"
+CARBON_KEY_SHA256="c5187568040b024559e6dddbd752c4661455b0ccfb94a66b013f05eb28ef9a0b"
+APK_KEYS_DIR="/home/build/immortalwrt/keys"
+if [ -z "$CARBON_THEME_APK" ]; then
+    echo "错误: 未找到 luci-theme-carbon APK, 无法随固件内置 Carbon 主题, 终止构建"
+    exit 1
+fi
+
+# 外层是 ipk (gzip 包) 时先解开再取同名成员; 25.12 的 apk v3 原样打包, tar 一次就能取到。
+# -o: BSD 和 GNU tar 都能按成员名取文件。结果落在变量里, 避免失败分支的半截 tar 流被当成公钥。
+carbon_key_data() {
+    tar -xzOf "$CARBON_THEME_APK" -o '*/usr/share/carbon/keys/carbon-apk.pem' 2>/dev/null && return 0
+    tar -xzOf "$CARBON_THEME_APK" -o '*/data.tar.gz' 2>/dev/null \
+      | tar -xzO '*/usr/share/carbon/keys/carbon-apk.pem' 2>/dev/null
+}
+CARBON_KEY_DATA="$(carbon_key_data)" || {
+    echo "错误: 无法从 luci-theme-carbon APK 提取签名公钥, 终止构建"
+    exit 1
+}
+CARBON_KEY_FILE="$(mktemp)"
+printf '%s\n' "$CARBON_KEY_DATA" > "$CARBON_KEY_FILE"
+printf '%s  %s\n' "$CARBON_KEY_SHA256" "$CARBON_KEY_FILE" | sha256sum -c - || {
+    echo "错误: Carbon APK 内的公钥与预期不一致, 终止构建"
+    rm -f "$CARBON_KEY_FILE"
+    exit 1
+}
+# ImageBuilder 的 Makefile 固定用 $(TOPDIR)/keys 作 host apk 的密钥目录 (APK_KEYS), 放这里才生效
+mkdir -p "$APK_KEYS_DIR"
+cp -f "$CARBON_KEY_FILE" "$APK_KEYS_DIR/carbon-apk.pem"
+rm -f "$CARBON_KEY_FILE"
+echo "✅ 已信任 Carbon 主题签名公钥 (${APK_KEYS_DIR}/carbon-apk.pem)"
+
 # ============= Footstrap 壁纸保护 (cats / dinos) =============
 # 官方 feeds 的 luci-theme-footstrap 与 fork 预编译包版本号完全相同（同一份 LuCI 快照），
 # 但只有 fork 包带内置壁纸，而 apk 在版本相同时会选中先加载的官方源。
@@ -272,6 +310,9 @@ PACKAGES="$PACKAGES luci-theme-uniwrt"
 PACKAGES="$PACKAGES luci-theme-footstrap"
 # 内置主题: Aeris / Vantage (APK 由工作流从上游 Release 下载到 packages/)
 PACKAGES="$PACKAGES luci-theme-aeris"
+# Carbon 用上游自有密钥签名, 上面已把公钥写进 apk 信任目录; 它的 uci-defaults 会把自己设成
+# 默认主题, 由 97-luci-theme.sh 覆盖回 DEFAULT_THEME (Vantage)
+PACKAGES="$PACKAGES luci-theme-carbon"
 PACKAGES="$PACKAGES luci-theme-vantage luci-i18n-vantage-theme-zh-cn"
 # Vantage dashboard 插件 (登录后首页的实时面板, 只读状态 + 终端命名) + 中文语言包
 PACKAGES="$PACKAGES luci-app-vantage luci-i18n-vantage-zh-cn"
