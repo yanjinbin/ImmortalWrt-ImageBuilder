@@ -142,11 +142,8 @@ rm -f /home/build/immortalwrt/packages/nikki-*.apk \
       /home/build/immortalwrt/packages/luci-app-nikki-*.apk \
       /home/build/immortalwrt/packages/luci-i18n-nikki-*.apk
 
-# 使用工作流校验的 Momo、UU 和 Bandix Plus 官方包，避免第三方仓库中的同名包覆盖。
-rm -f /home/build/immortalwrt/packages/momo-*.apk \
-      /home/build/immortalwrt/packages/sing-box-*.apk \
-      /home/build/immortalwrt/packages/luci-app-momo-*.apk \
-      /home/build/immortalwrt/packages/luci-i18n-momo-*.apk \
+# 使用工作流校验的 UU 和 Bandix Plus 官方包，避免第三方仓库中的同名包覆盖。
+rm -f /home/build/immortalwrt/packages/sing-box-*.apk \
       /home/build/immortalwrt/packages/luci-app-uugamebooster-*.apk \
       /home/build/immortalwrt/packages/bandix-plus-*.apk \
       /home/build/immortalwrt/packages/luci-app-bandix-plus-*.apk \
@@ -285,8 +282,8 @@ PACKAGES="$PACKAGES luci-app-statistics luci-i18n-statistics-zh-cn"
 PACKAGES="$PACKAGES collectd-mod-cpu collectd-mod-memory collectd-mod-load collectd-mod-interface collectd-mod-df collectd-mod-sensors"
 # ============= nikki 代理 (fork 自编译; mihomo 由工作流直接下载 MetaCubeX 预编译二进制) =============
 PACKAGES="$PACKAGES nikki luci-app-nikki luci-i18n-nikki-zh-cn"
-# Momo 和 UU 保留上游默认关闭配置，启用时由用户选择。
-PACKAGES="$PACKAGES momo luci-app-momo luci-i18n-momo-zh-cn sing-box"
+# sing-box 保留上游默认关闭配置，启用时由用户选择。
+PACKAGES="$PACKAGES sing-box"
 # UU 的 APK 未声明运行时所需的 tun 模块，显式补齐。
 PACKAGES="$PACKAGES luci-app-uugamebooster luci-compat kmod-tun"
 # BBR 拥塞控制内核模块 (R5C/E20C 等 ARM 软路由网络优化, 由 97-sysctl-network.sh 启用)
