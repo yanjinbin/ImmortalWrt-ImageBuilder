@@ -26,7 +26,6 @@
 | luci-theme-vantage             | Vantage 主题 (上游 Release v1.0.19, SHA256 校验; 含中文语言包) | [anothaDev/luci-theme-vantage](https://github.com/anothaDev/luci-theme-vantage)        |
 | luci-app-vantage               | Vantage 实时网络面板 (登录后首页; 上游 Release v1.0.19, 含中文语言包) | [anothaDev/luci-theme-vantage](https://github.com/anothaDev/luci-theme-vantage) |
 | luci-app-statistics            | 流量统计 (imm 仓库内)    | [ImmortalWrt luci feed](https://downloads.immortalwrt.org)                                             |
-| luci-app-passwall2             | 代理工具           | [Openwrt-Passwall/openwrt-passwall2](https://github.com/Openwrt-Passwall/openwrt-passwall2)       |
 | luci-app-ssr-plus              | 代理工具                | [coolsnowwolf/luci-app-ssr-plus](https://github.com/fw876/helloworld) |
 | tailscale             | ZeroTier 类似的 VPN 工具，基于 WireGuard | [tailscale/tailscale](https://github.com/tailscale/tailscale)                       |
 | luci-app-lucky           | Lucky大吉,软硬路由公网神器,ipv6/ipv4 端口转发,反向代理 | [程序 gdy666/lucky](https://github.com/gdy666/lucky) [ipk仓库](https://dl.openwrt.ai/packages-24.10/aarch64_cortex-a53/kiddin9/)                      |

@@ -687,7 +687,7 @@ jobs:
             else
               echo "- nikki 预置: 只启用服务，不含订阅地址；刷机后在 LuCI 或运行脚本里添加订阅"
             fi
-            echo "- 代理: sing-box (ImmortalWrt 软件源)，默认关闭；与 Nikki 按需择一启用"
+            echo "- 代理: 仅 Nikki；不再预置 Momo / sing-box"
             echo "- 游戏加速: $UU_PACKAGE_NAME (lmq8267 官方 APK，修复离线安装脚本)，默认关闭；启用时下载网易 UU 二进制"
             if [ "${{ env.INCLUDE_GEOX }}" = "yes" ]; then
               echo "- 代理数据: 内置 geoip.dat / geosite.dat / country.mmdb / ASN.mmdb (Loyalsoldier latest release, 构建时原生直连下载)"
