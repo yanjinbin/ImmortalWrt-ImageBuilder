@@ -400,8 +400,8 @@ jobs:
           fetch_release wizcheu/luci-theme-aeris "${{ env.THEME_AERIS_VERSION }}" \
             '^luci-theme-aeris-.*\.apk$' apk theme-aeris.pkg \
             "$(theme_sha256 aeris "${{ env.THEME_AERIS_VERSION }}")"
-          # Carbon 的 APK 用上游自己的密钥签名, 不能用镜像 builder 的临时密钥重签, 所以按原包
-          # 导入; builder 需要同时信任 Carbon 公钥 (由 build25.sh 写入签名密钥目录)。
+          # Carbon 的 APK 用上游自己的密钥签名; ImageBuilder 的 package_install 带
+          # --allow-untrusted, 原包直接导入即可安装, 不需要导入公钥。
           # 命名是 luci-theme-carbon-<ver>-r1.apk, 与 feeds 包的 <ver>~<hash> 不同, 不会撞版本。
           fetch_release mrjoechen/luci-theme-carbon "${{ env.THEME_CARBON_VERSION }}" \
             '^luci-theme-carbon-[0-9].*\.apk$' apk theme-carbon.pkg \
@@ -599,7 +599,7 @@ jobs:
             grep -q '^luci-app-bandix-plus - ' "$manifest"
             grep -q '^luci-theme-vantage - ' "$manifest"
             grep -q '^luci-theme-carbon - ' "$manifest" \
-              || { echo "错误: 固件缺少 luci-theme-carbon (签名公钥未信任或 APK 未导入)" >&2; exit 1; }
+              || { echo "错误: 固件缺少 luci-theme-carbon (APK 未导入或安装失败)" >&2; exit 1; }
           done
           if jq -e '.inputs.enable_pppoe == "yes" and (.inputs.pppoe_account // "") == ""' \
             "$GITHUB_EVENT_PATH" >/dev/null; then

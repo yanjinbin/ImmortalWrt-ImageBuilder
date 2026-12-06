@@ -44,5 +44,5 @@
 > 固件构建时可选 latest 或指定 release tag（标签即 commit hash），实际版本以对应 Release 说明为准，本表为当前快照。
 >
 > 7Dollar / Aeris / Carbon / Vantage 只在各自的 GitHub Release 发布（不在 ImmortalWrt 源内），工作流按 tag 下载并校验 SHA256；
-> Carbon 的 APK 用上游自己的密钥签名，构建时从包内取公钥、按 SHA256 校验后写入 ImageBuilder 的 `keys/`，不关闭签名校验。
+> Carbon 的 APK 用上游自己的密钥签名；ImageBuilder 的 `package_install` 对所有包使用 `--allow-untrusted`，原包可直接安装（对真实 ImageBuilder 镜像实测过），不需要也不应该在构建时重签名。
 > luci-theme-footstrap 使用 fork 预编译包并在构建时重打包抬高版本号（官方 feeds 包不含 cats/dinos 内置壁纸），构建前后双重校验。

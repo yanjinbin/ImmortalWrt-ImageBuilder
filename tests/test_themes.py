@@ -14,8 +14,6 @@ THEME_RELEASES = {
     "anothaDev/luci-theme-vantage": "0cc00d0d7dce4fb816437833f1ab99ed2d71fa2a58fe119281dd3bfbf95689d1",
 }
 
-CARBON_KEY_SHA256 = "c5187568040b024559e6dddbd752c4661455b0ccfb94a66b013f05eb28ef9a0b"
-
 
 class BuiltinThemeTest(unittest.TestCase):
     def setUp(self):
@@ -82,21 +80,15 @@ class BuiltinThemeTest(unittest.TestCase):
         self.assertIn(
             "'^luci-theme-carbon-[0-9].*\\.apk$' apk theme-carbon.pkg", self.workflow)
 
-    def test_carbon_signing_key_is_trusted_before_the_build(self):
-        # Importing the APK is not enough: apk also needs the public key in its key dir.
-        self.assertIn('name \'luci-theme-carbon-[0-9]*.apk\'', self.build)
-        self.assertIn(CARBON_KEY_SHA256, self.build)
-        self.assertIn('APK_KEYS_DIR="/home/build/immortalwrt/keys"', self.build)
-        self.assertIn("carbon-apk.pem", self.build)
-        # Carbon ships a v3 (ADBd) APK, which plain tar cannot read; unpack with the
-        # ImageBuilder's own apk instead of guessing archive formats.
-        self.assertIn('"$APK_HOST_BIN" extract --allow-untrusted', self.build)
-        self.assertIn('root/usr/share/carbon/keys/carbon-apk.pem', self.build)
-        self.assertNotIn("tar -xzOf \"$CARBON_THEME_APK\"", self.build)
+    def test_carbon_needs_no_key_import(self):
+        # ImageBuilder's package_install adds every package with --allow-untrusted, so an
+        # upstream-signed APK installs as-is (verified against the real image). Keeping a
+        # key-import step would be a second, unproven trust path in the build.
+        self.assertNotIn("carbon-apk.pem", self.build)
+        self.assertNotIn("APK_KEYS_DIR", self.build)
 
     def test_missing_carbon_package_fails_the_build(self):
         # A silent fallback would ship without Carbon while the release notes claim it.
-        self.assertIn("未找到 luci-theme-carbon APK", self.build)
         self.assertIn("grep -q '^luci-theme-carbon - '", self.workflow)
 
 
