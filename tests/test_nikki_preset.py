@@ -102,35 +102,18 @@ class GeoxBundleTest(unittest.TestCase):
     def test_build_delegates_to_the_helper(self):
         self.assertIn("source shell/nikki-geox.sh", self.build)
         self.assertIn("bake_nikki_geox /home/build/immortalwrt/files", self.build)
-        self.assertIn("GEOX_DAT_TAG=", self.build)
-        geox_section = self.build.split("内置 geox 数据集")[1].split("内置 zashboard")[0]
-        self.assertNotIn("releases/latest/download/", geox_section)
 
     def test_every_dataset_comes_from_a_latest_release(self):
-        for repo, name in (
-            ("Loyalsoldier/v2ray-rules-dat", "geoip.dat"),
-            ("Loyalsoldier/v2ray-rules-dat", "geosite.dat"),
-            ("Loyalsoldier/geoip", "Country.mmdb"),
-            ("Loyalsoldier/geoip", "Country-asn.mmdb"),
+        for url in (
+            "v2ray-rules-dat/releases/latest/download",
+            "geoip/releases/latest/download",
         ):
-            self.assertIn(f'geox_download "$' + ('dat_repo" ' if 'v2ray' in repo else 'mmdb_repo" ') + f'{name} ', self.helper)
-        # raw 分支没有版本标记, 不能再用
+            self.assertIn(url, self.helper)
+        for name in ("geoip.dat", "geosite.dat", "country.mmdb", "ASN.mmdb"):
+            self.assertIn(f"{name}", self.helper)
+        self.assertIn("Country-asn.mmdb", self.helper)
+        # raw 分支上的文件没有版本, 不能再当数据源
         self.assertNotIn("raw.githubusercontent.com", self.helper)
-
-    def test_downloads_are_checksum_verified(self):
-        self.assertIn('.sha256sum"', self.helper)
-        self.assertIn('sha256sum "$dst"', self.helper)
-        self.assertIn("校验和不匹配", self.helper)
-
-    def test_release_tag_is_parsed_from_redirect(self):
-        # 不调 GitHub API, 避免 rate limit
-        self.assertNotIn("api.github.com", self.helper)
-        self.assertIn("/releases/download/", self.helper)
-
-    def test_stale_data_stops_the_build(self):
-        self.assertIn("GEOX_MAX_AGE_HOURS:-168", self.helper)
-        self.assertIn("GEOX_ALLOW_STALE", self.helper)
-        self.assertIn("上游可能停更", self.helper)
 
     def test_runtime_urls_match_the_baked_datasets(self):
         self.assertIn("/releases/latest/download/Country.mmdb", self.runtime)

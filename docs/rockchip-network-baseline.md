@@ -26,7 +26,7 @@
 | `99-network-tuning.sh` | `flow_offloading=0` / `_hw=0`；LAN 纯 IPv4（`delegate=0`、删 `ip6assign`、`ra/dhcpv6/ndp=disabled`）；`Reject-LAN-IPv6-egress`；`dns_redirect=0`、`min_cache_ttl=300`；`ipv6_proxy=0` + `ipv6_dns_hijack=1`；`fast_reload=0`、`clear_connections_on_reload=1`；nikki 日志清理 `*/30`、5 MB |
 | `files/etc/hotplug.d/iface/99-qdisc` | PPPoE `ifup` 后给 `pppoe-wan` 挂 `fq_codel`（重拨自动重挂） |
 
-geox 数据（`geoip.dat` / `geosite.dat` / `country.mmdb` / `ASN.mmdb`）由 `shell/nikki-geox.sh` 在构建期从 Loyalsoldier 的 **latest release** 下载，逐个比对 release 附带的 `sha256sum`，并从重定向解析出实际 tag 写进 `/etc/nikki-geox-version` 和 Release 说明；数据超过 `GEOX_MAX_AGE_HOURS`（默认 168 小时）未更新会终止构建，确需强制构建用 `GEOX_ALLOW_STALE=yes`。设备上 nikki 的自动更新源（`99-custom.sh`）与内置文件指向同一个 release 资产。
+geox 数据（`geoip.dat` / `geosite.dat` / `country.mmdb` / `ASN.mmdb`）由 `shell/nikki-geox.sh` 在构建期从 Loyalsoldier 的 **latest release** 下载。设备上 nikki 的自动更新源（`99-custom.sh`）与内置文件指向同一个 release 资产。
 
 ## 3. 稳定优先的关键取舍
 

@@ -209,14 +209,9 @@ python3 shell/repair-uugamebooster.py \
 rm -f /home/build/immortalwrt/packages/luci-app-uugamebooster-1.1-r1.apk
 
 # ============= 内置 geox 数据集 (geoip/geosite/mmdb, 给 nikki/mihomo 首次启动免下载) =============
-# 取 latest release 并校验 sha256sum / 数据年龄, 详见 shell/nikki-geox.sh。
-# 版本写入构建信息文件, 由 workflow 读进 Release 说明。
+# 取 Loyalsoldier 的 latest release, 详见 shell/nikki-geox.sh。
 source shell/nikki-geox.sh
 bake_nikki_geox /home/build/immortalwrt/files || exit 1
-{
-    echo "GEOX_DAT_TAG=${GEOX_DAT_TAG:-none}"
-    echo "GEOX_MMDB_TAG=${GEOX_MMDB_TAG:-none}"
-} > /home/build/immortalwrt/files/etc/nikki-geox-version
 
 # ============= 内置 zashboard 面板 (nikki external-ui, 首启免联网) =============
 source shell/nikki-ui.sh
