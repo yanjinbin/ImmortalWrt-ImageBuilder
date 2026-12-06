@@ -176,26 +176,26 @@ if [ -z "$CARBON_THEME_APK" ]; then
     exit 1
 fi
 
-# 外层是 ipk (gzip 包) 时先解开再取同名成员; 25.12 的 apk v3 原样打包, tar 一次就能取到。
-# -o / --wildcards 按成员名取文件: BSD tar 认 -o, GNU tar 认 --wildcards (认不出 -o, 建不了
-# 构建机上的 /usr/share/... 路径)。GNU 分支写进临时文件而不是管道, 避免 tar 在写失败后
-# 仍以 0 退出导致空公钥被当成成功。
+# 25.12 的 APK 是 apk v3 容器 (ADBd + 签名段 + control.tar.gz + data.tar.gz), 既不是 tar 也不是
+# gzip 包, tar 一律读不了; 直接用 ImageBuilder 自带的 apk 解包, 解出来的公钥仍按 SHA256 校验。
+APK_HOST_BIN="/home/build/immortalwrt/staging_dir/host/bin/apk"
+if [ ! -x "$APK_HOST_BIN" ]; then
+    echo "错误: 未找到 ImageBuilder 的 apk 工具 ($APK_HOST_BIN), 无法解包 Carbon 主题"
+    exit 1
+fi
 CARBON_KEY_TMP="$(mktemp -d)"
-carbon_key_data() {
-    tar -xzOf "$CARBON_THEME_APK" -o '*/usr/share/carbon/keys/carbon-apk.pem' 2>/dev/null && return 0
-    tar -xzOf "$CARBON_THEME_APK" --wildcards '*/usr/share/carbon/keys/carbon-apk.pem' \
-      > "$CARBON_KEY_TMP/key.pem" 2>/dev/null && return 0
-    tar -xzOf "$CARBON_THEME_APK" --wildcards '*/data.tar.gz' 2>/dev/null \
-      > "$CARBON_KEY_TMP/data.tar.gz" || return 1
-    tar -xzOf "$CARBON_KEY_TMP/data.tar.gz" --wildcards '*/usr/share/carbon/keys/carbon-apk.pem'
-}
-CARBON_KEY_DATA="$(carbon_key_data)" || {
-    echo "错误: 无法从 luci-theme-carbon APK 提取签名公钥, 终止构建"
+if ! "$APK_HOST_BIN" extract --allow-untrusted \
+        --destination "$CARBON_KEY_TMP/root" "$CARBON_THEME_APK" 2>/dev/null; then
+    echo "错误: 无法从 luci-theme-carbon APK 解包, 终止构建"
     rm -rf "$CARBON_KEY_TMP"
     exit 1
-}
-CARBON_KEY_FILE="$CARBON_KEY_TMP/key.pem"
-printf '%s\n' "$CARBON_KEY_DATA" > "$CARBON_KEY_FILE"
+fi
+CARBON_KEY_FILE="$CARBON_KEY_TMP/root/usr/share/carbon/keys/carbon-apk.pem"
+if [ ! -s "$CARBON_KEY_FILE" ]; then
+    echo "错误: luci-theme-carbon APK 内没有签名公钥, 终止构建"
+    rm -rf "$CARBON_KEY_TMP"
+    exit 1
+fi
 printf '%s  %s\n' "$CARBON_KEY_SHA256" "$CARBON_KEY_FILE" | sha256sum -c - || {
     echo "错误: Carbon APK 内的公钥与预期不一致, 终止构建"
     rm -rf "$CARBON_KEY_TMP"

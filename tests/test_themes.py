@@ -88,9 +88,11 @@ class BuiltinThemeTest(unittest.TestCase):
         self.assertIn(CARBON_KEY_SHA256, self.build)
         self.assertIn('APK_KEYS_DIR="/home/build/immortalwrt/keys"', self.build)
         self.assertIn("carbon-apk.pem", self.build)
-        self.assertIn("-o '*/usr/share/carbon/keys/carbon-apk.pem'", self.build)
-        # GNU tar 不认 -o（会把路径当成员名）, 必须保留 --wildcards 作为第二条路径
-        self.assertIn("--wildcards '*/usr/share/carbon/keys/carbon-apk.pem'", self.build)
+        # Carbon ships a v3 (ADBd) APK, which plain tar cannot read; unpack with the
+        # ImageBuilder's own apk instead of guessing archive formats.
+        self.assertIn('"$APK_HOST_BIN" extract --allow-untrusted', self.build)
+        self.assertIn('root/usr/share/carbon/keys/carbon-apk.pem', self.build)
+        self.assertNotIn("tar -xzOf \"$CARBON_THEME_APK\"", self.build)
 
     def test_missing_carbon_package_fails_the_build(self):
         # A silent fallback would ship without Carbon while the release notes claim it.
