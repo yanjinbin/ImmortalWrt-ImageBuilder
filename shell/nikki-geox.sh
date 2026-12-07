@@ -25,16 +25,18 @@ bake_nikki_geox() {
     local run_dir="$files_dir/etc/nikki/run"
     local dat_url="https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download"
     local mmdb_url="https://github.com/Loyalsoldier/geoip/releases/latest/download"
+    local asn_url="https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb"
     mkdir -p "$run_dir"
 
-    # mihomo 1.19 的 geox-url 有 asn 一项 (GEOIP/ASN 规则用), 用 Country-asn.mmdb,
-    # 与另外三个文件同在一个 release 资产里。
+    # mihomo 1.19 的 geox-url 有 asn 一项 (IP-ASN 规则用), 必须使用 GeoLite2-ASN 格式。
+    # Loyalsoldier 的 Country-asn.mmdb 数据库类型为 GeoLite2-Country, 会导致 mihomo 报
+    # "Unsupported ASN type: GeoLite2-Country", 因此 ASN.mmdb 改用 MetaCubeX GeoLite2-ASN.mmdb。
     local name url
     for name in geoip.dat geosite.dat country.mmdb ASN.mmdb; do
         case "$name" in
             geoip.dat|geosite.dat) url="$dat_url/$name" ;;
             country.mmdb) url="$mmdb_url/Country.mmdb" ;;
-            ASN.mmdb) url="$mmdb_url/Country-asn.mmdb" ;;
+            ASN.mmdb) url="$asn_url" ;;
         esac
         if ! wget -q --timeout=120 -t 3 "$url" -O "$run_dir/$name"; then
             echo "错误: $name 下载失败 ($url)" >&2

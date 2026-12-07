@@ -1,0 +1,24 @@
+chain qos_dscp_postrouting {
+    type filter hook postrouting priority mangle; policy accept;
+    oifname != { "pppoe-wan", "eth1" } return
+
+    # 1. Voice (EF = 46): 微信/FaceTime/Zoom/Teams/腾讯会议/WebRTC/STUN 及 DNS
+    udp dport { 53, 853, 3478-3497, 5349, 8000, 8080, 8801-8810, 9000-9010, 14000-14100, 16285, 16384-16403, 50000-50059 } counter ip dscp set ef
+    udp dport { 53, 853, 3478-3497, 5349, 8000, 8080, 8801-8810, 9000-9010, 14000-14100, 16285, 16384-16403, 50000-50059 } counter ip6 dscp set ef
+    tcp dport { 53, 853 } counter ip dscp set ef
+    tcp dport { 53, 853 } counter ip6 dscp set ef
+
+    # 2. Video (AF41 = 34): QUIC 视频/流媒体 (UDP 443) 及 RTSP/RTMP
+    udp dport 443 ip dscp == cs0 counter ip dscp set af41
+    udp dport 443 ip6 dscp == cs0 counter ip6 dscp set af41
+    tcp dport { 554, 1935 } ip dscp == cs0 counter ip dscp set af41
+    tcp dport { 554, 1935 } ip6 dscp == cs0 counter ip6 dscp set af41
+
+    # 3. Bulk (CS1 = 8): PT/BT 常见端口 + 单连接上传超 20MB 的大流量自动让路
+    tcp dport { 6881-6889, 51413 } ip dscp == cs0 counter ip dscp set cs1
+    tcp dport { 6881-6889, 51413 } ip6 dscp == cs0 counter ip6 dscp set cs1
+    udp dport { 6881-6889, 51413 } ip dscp == cs0 counter ip dscp set cs1
+    udp dport { 6881-6889, 51413 } ip6 dscp == cs0 counter ip6 dscp set cs1
+    ip dscp == cs0 ct original bytes > 20971520 counter ip dscp set cs1
+    ip6 dscp == cs0 ct original bytes > 20971520 counter ip6 dscp set cs1
+}

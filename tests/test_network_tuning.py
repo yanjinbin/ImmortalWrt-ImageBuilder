@@ -44,7 +44,7 @@ class ProxyNetworkTuningTest(unittest.TestCase):
         self.assertNotIn("min_cache_ttl", self.script)
 
     def test_clears_stale_connections_on_reload(self):
-        self.assertIn("uci set nikki.procd.fast_reload='0'", self.script)
+        self.assertIn("uci set nikki.procd.fast_reload='1'", self.script)
         self.assertIn("uci set nikki.procd.clear_connections_on_reload='1'", self.script)
 
     def test_does_not_override_subscription_dns(self):

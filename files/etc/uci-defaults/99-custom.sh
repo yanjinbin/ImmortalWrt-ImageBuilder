@@ -10,16 +10,12 @@ if uci -q get nikki.mixin >/dev/null; then
     uci set nikki.mixin.geosite_url='https://ghproxy.net/https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat'
     uci set nikki.mixin.geoip_mmdb_url='https://ghproxy.net/https://github.com/Loyalsoldier/geoip/releases/latest/download/Country.mmdb'
     uci set nikki.mixin.geoip_dat_url='https://ghproxy.net/https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat'
-    uci set nikki.mixin.geoip_asn_url='https://ghproxy.net/https://github.com/Loyalsoldier/geoip/releases/latest/download/Country-asn.mmdb'
+    uci set nikki.mixin.geoip_asn_url='https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb'
     uci commit nikki
     echo "✅ 已设置 nikki geox 更新源 (ghproxy.net)" >>$LOGFILE
 fi
 
-# 设置默认防火墙规则，方便单网口虚拟机首次访问 WebUI 
-# 因为本项目中 单网口模式是dhcp模式 直接就能上网并且访问web界面 避免新手每次都要修改/etc/config/network中的静态ip
-# 当你刷机运行后 都调整好了 你完全可以在web页面自行关闭 wan口防火墙的入站数据
-# 具体操作方法：网络——防火墙 在wan的入站数据 下拉选项里选择 拒绝 保存并应用即可。
-uci set firewall.@zone[1].input='ACCEPT'
+# 防火墙 WAN 入站策略将在检测到网口数量后设置：单网口虚拟机设为 ACCEPT，多网口路由器设为 REJECT。
 
 # 设置主机名映射，解决安卓原生 TV 无法联网的问题
 uci add dhcp domain
@@ -138,9 +134,11 @@ configure_e20c_wan_phy_leds() {
 
 configure_e20c_wan_phy_leds
 
-# 3. 配置网络
+# 3. 配置网络与 WAN 防火墙策略
 if [ "$count" -eq 1 ]; then
-    # 单网口设备，DHCP模式
+    # 单网口设备，DHCP模式，放行 WAN 入站方便首次访问 WebUI
+    uci set firewall.@zone[1].input='ACCEPT'
+    uci commit firewall
     uci set network.lan.proto='dhcp'
     uci delete network.lan.ipaddr
     uci delete network.lan.netmask
@@ -148,6 +146,9 @@ if [ "$count" -eq 1 ]; then
     uci delete network.lan.dns
     uci commit network
 elif [ "$count" -gt 1 ]; then
+    # 多网口路由器设备：WAN 入站默认拒绝，保障安全
+    uci set firewall.@zone[1].input='REJECT'
+    uci commit firewall
     # 多网口设备配置
     # 配置WAN
     uci set network.wan=interface

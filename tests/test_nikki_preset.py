@@ -117,7 +117,7 @@ class GeoxBundleTest(unittest.TestCase):
 
     def test_runtime_urls_match_the_baked_datasets(self):
         self.assertIn("/releases/latest/download/Country.mmdb", self.runtime)
-        self.assertIn("/releases/latest/download/Country-asn.mmdb", self.runtime)
+        self.assertIn("/releases/download/latest/GeoLite2-ASN.mmdb", self.runtime)
         self.assertNotIn("raw.githubusercontent.com", self.runtime)
 
 
