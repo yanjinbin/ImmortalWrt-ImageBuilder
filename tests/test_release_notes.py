@@ -18,19 +18,17 @@ class ReleaseNotesFactsTest(unittest.TestCase):
     def test_prebuilt_sources_are_not_echoed_from_inputs(self):
         # env.UNIWRT_VERSION is literally "latest"; echoing it made the notes
         # claim a version that was not built.
-        for variable in ("UNIWRT_VERSION", "FOOTSTRAP_VERSION",
-                         "NIKKI_VERSION", "THEME_AERIS_VERSION",
+        for variable in ("NIKKI_VERSION", "THEME_CARBON_VERSION",
                          "THEME_VANTAGE_VERSION"):
             with self.subTest(variable=variable):
                 self.assertNotIn("${{ env.%s }}" % variable, self.body)
 
     def test_notes_print_the_resolved_tags(self):
-        self.assertIn("$UNIWRT_TAG", self.body)
-        self.assertIn("$FOOTSTRAP_TAG", self.body)
         self.assertIn("$NIKKI_TAG", self.body)
+        self.assertIn("$THEME_CARBON_TAG", self.body)
+        self.assertIn("$THEME_VANTAGE_TAG", self.body)
         # Tags are captured from the downloaded release, not from the inputs.
-        self.assertIn("UNIWRT_TAG=\"$(cat /tmp/uniwrt.pkg.tag", self.workflow)
-        self.assertIn("FOOTSTRAP_TAG=\"$(cat /tmp/footstrap.pkg.tag", self.workflow)
+        self.assertIn("NIKKI_TAG=\"$(cat /tmp/nikki.tar.gz.tag", self.workflow)
 
     def test_uugamebooster_version_is_derived_from_the_apk(self):
         # The notes hardcoded 1.1-r2 while the bundled file is 1.1-r1.

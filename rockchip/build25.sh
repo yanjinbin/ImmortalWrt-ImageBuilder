@@ -27,13 +27,13 @@ printf '%s\n' "$LOGIN_DAYS" > /home/build/immortalwrt/files/etc/luci-login-days
 echo "LuCI 登录时长预置为 ${LOGIN_DAYS} 天"
 
 # 默认主题：由 files/etc/uci-defaults/97-luci-theme.sh 在首启读取该文件后写入 luci.main。
-# 预置主题必须在固件里真的存在，否则首启会回退到 Footstrap/Bootstrap。
+# 预置主题必须在固件里真的存在，否则首启会回退到 Bootstrap。
 # 它同时盖掉 Carbon 等上游主题 uci-defaults 自行设置的默认主题。
 DEFAULT_THEME="${DEFAULT_THEME:-vantage}"
 case "$DEFAULT_THEME" in
-    vantage|aeris|carbon|footstrap|bootstrap) ;;
+    vantage|carbon|bootstrap) ;;
     *)
-        echo "错误: DEFAULT_THEME 只支持 vantage/aeris/carbon/footstrap/bootstrap, 当前: $DEFAULT_THEME"
+        echo "错误: DEFAULT_THEME 只支持 vantage/carbon/bootstrap, 当前: $DEFAULT_THEME"
         exit 1
         ;;
 esac
@@ -159,47 +159,6 @@ else
     echo "⚠️ 未挂载 fork-packages 目录, 跳过 fork 插件导入"
 fi
 
-# ============= Footstrap 壁纸保护 (cats / dinos) =============
-# 官方 feeds 的 luci-theme-footstrap 与 fork 预编译包版本号完全相同（同一份 LuCI 快照），
-# 但只有 fork 包带内置壁纸，而 apk 在版本相同时会选中先加载的官方源。
-# 也不能用 PACKAGES="luci-theme-footstrap=<版本>" 锁定：ImageBuilder 的 FormatPackages 会把
-# 最后一个 =版本 泄漏给后面所有包（world[pkg=26.315...]），package_install 直接 exit 99。
-# 因此给 fork 包抬高 release 版本号（26.x~hash -> 26.x~hash-r2），让 apk 自然选中它。
-FOOTSTRAP_THEME_APK="$(find /home/build/immortalwrt/packages -maxdepth 1 -name 'luci-theme-footstrap-*.apk' -print -quit 2>/dev/null)"
-FOOTSTRAP_THEME_VERSION=""
-if [ -z "$FOOTSTRAP_THEME_APK" ]; then
-    echo "错误: 未找到 fork 的 luci-theme-footstrap APK, 无法保证内置 cats/dinos 壁纸, 终止构建"
-    exit 1
-fi
-
-APK_HOST_BIN="/home/build/immortalwrt/staging_dir/host/bin/apk"
-if [ ! -x "$APK_HOST_BIN" ]; then
-    echo "错误: 未找到 ImageBuilder 的 apk 工具 ($APK_HOST_BIN), 无法重打包 footstrap"
-    exit 1
-fi
-
-# 重打包同时校验 APK 内确实带 www/luci-static/footstrap/wallpapers/{cats,dinos}.svg
-REPIN_LOG="/tmp/footstrap-repin.log"
-if ! python3 shell/repin-footstrap.py "$APK_HOST_BIN" "$FOOTSTRAP_THEME_APK" /tmp/footstrap-repin > "$REPIN_LOG" 2>&1; then
-    echo "错误: footstrap 重打包失败 (缺少 cats/dinos 壁纸或 mkpkg 不可用), 终止构建"
-    tail -n 30 "$REPIN_LOG"
-    exit 1
-fi
-tail -n 5 "$REPIN_LOG"
-# 脚本最后一行是产物路径; 取末行, 避免 apk 的进度输出混进变量
-REPIN_APK="$(tail -n 1 "$REPIN_LOG")"
-if [ ! -s "$REPIN_APK" ]; then
-    echo "错误: footstrap 重打包没有产物 (期望: $REPIN_APK), 终止构建"
-    ls -la /tmp/footstrap-repin 2>/dev/null || true
-    exit 1
-fi
-
-rm -f "$FOOTSTRAP_THEME_APK"
-cp -f "$REPIN_APK" /home/build/immortalwrt/packages/
-FOOTSTRAP_THEME_VERSION="$(basename "$REPIN_APK" .apk)"
-FOOTSTRAP_THEME_VERSION="${FOOTSTRAP_THEME_VERSION#luci-theme-footstrap-}"
-echo "✅ luci-theme-footstrap 重打包为 $FOOTSTRAP_THEME_VERSION (含内置 cats/dinos 壁纸)"
-
 # UU 1.1 的安装脚本未使用 IPKG_INSTROOT，修复后重新打包供离线安装。
 python3 shell/repair-uugamebooster.py \
     /home/build/immortalwrt/staging_dir/host/bin/apk \
@@ -242,13 +201,8 @@ if [ "$INCLUDE_DOCKER" = "yes" ]; then
 fi
 # 文件管理器
 PACKAGES="$PACKAGES luci-i18n-filemanager-zh-cn"
-# ============= 主题 (fork 编译 + imm 官方 + 上游 Release) =============
+# ============= 主题 (imm 内置 + Carbon / Vantage) =============
 PACKAGES="$PACKAGES luci-theme-openwrt"
-PACKAGES="$PACKAGES luci-theme-uniwrt"
-# fork 预编译包已重打包抬高版本号, apk 会自然选中它 (官方 feeds 包不含 cats/dinos 壁纸)
-PACKAGES="$PACKAGES luci-theme-footstrap"
-# 内置主题: Aeris / Vantage (APK 由工作流从上游 Release 下载到 packages/)
-PACKAGES="$PACKAGES luci-theme-aeris"
 # Carbon 用上游自有密钥签名; ImageBuilder 的 package_install 带 --allow-untrusted (实测无需
 # 导入公钥)。它的 uci-defaults 会把自己设成默认主题, 由 97-luci-theme.sh 覆盖回 DEFAULT_THEME
 PACKAGES="$PACKAGES luci-theme-carbon"
@@ -337,22 +291,6 @@ make image PROFILE=$PROFILE PACKAGES="$PACKAGES" FILES="/home/build/immortalwrt/
 if [ $? -ne 0 ]; then
     echo "$(date '+%Y-%m-%d %H:%M:%S') - Error: Build failed!"
     exit 1
-fi
-
-# ============= 构建后校验: 固件里必须是带壁纸的 fork 版 footstrap =============
-if [ -n "$FOOTSTRAP_THEME_VERSION" ]; then
-    MANIFEST_FILE="$(find /home/build/immortalwrt/bin/targets -maxdepth 3 -name '*.manifest' -print -quit 2>/dev/null)"
-    if [ -n "$MANIFEST_FILE" ]; then
-        if grep -Fq "luci-theme-footstrap - $FOOTSTRAP_THEME_VERSION" "$MANIFEST_FILE"; then
-            echo "✅ 固件 footstrap 版本校验通过: $FOOTSTRAP_THEME_VERSION (含 cats/dinos 壁纸)"
-        else
-            echo "错误: 固件里的 luci-theme-footstrap 不是 fork 版本, 内置壁纸会丢失"
-            grep -F "luci-theme-footstrap" "$MANIFEST_FILE" || true
-            exit 1
-        fi
-    else
-        echo "⚠️ 未找到固件 manifest, 跳过 footstrap 版本校验"
-    fi
 fi
 
 echo "$(date '+%Y-%m-%d %H:%M:%S') - Build completed successfully."

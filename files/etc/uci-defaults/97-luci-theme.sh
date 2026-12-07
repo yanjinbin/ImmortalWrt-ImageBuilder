@@ -1,6 +1,6 @@
 #!/bin/sh
 # 默认主题由构建时写入的 /etc/luci-default-theme 决定 (工作流输入 default_theme)，
-# 未指定时用 Vantage；主题包没装或模板不完整时按 vantage → footstrap → bootstrap 回退，
+# 未指定时用 Vantage；主题包没装或模板不完整时按 vantage → bootstrap 回退，
 # 避免首启把 mediaurlbase 指到一个不存在的目录导致后台白屏。
 #
 # 文件名排在 97-* 里最靠后：Carbon 等上游主题自带 30_luci-theme-* 之类的首启脚本会把自己
@@ -17,7 +17,7 @@ theme_installed() {
 }
 
 SELECTED=""
-for candidate in "$THEME" footstrap bootstrap; do
+for candidate in "$THEME" bootstrap; do
     if theme_installed "$candidate"; then
         SELECTED="$candidate"
         break
