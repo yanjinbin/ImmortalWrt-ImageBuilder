@@ -293,4 +293,14 @@ if [ $? -ne 0 ]; then
     exit 1
 fi
 
+# 为产出的固件文件名追加北京时间时间戳后缀 (YYYYMMDD-HHMMSS)
+BUILD_STAMP="$(TZ=Asia/Shanghai date '+%Y%m%d-%H%M%S' 2>/dev/null || date -u -d '+8 hours' '+%Y%m%d-%H%M%S')"
+for img in /home/build/immortalwrt/bin/targets/*/*/*.img.gz; do
+    [ -f "$img" ] || continue
+    case "$img" in
+        *-????????-??????.img.gz) continue ;;
+    esac
+    mv -f "$img" "${img%.img.gz}-${BUILD_STAMP}.img.gz"
+done
+
 echo "$(date '+%Y-%m-%d %H:%M:%S') - Build completed successfully."
