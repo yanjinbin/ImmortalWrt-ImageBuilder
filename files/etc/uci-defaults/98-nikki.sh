@@ -49,6 +49,8 @@ fi
 uci -q get nikki.mixin >/dev/null || uci set nikki.mixin=mixin
 if [ -f /etc/nikki/ui/index.html ]; then
 	uci set nikki.mixin.ui_path='/etc/nikki/ui'
+	uci -q get nikki.procd >/dev/null || uci set nikki.procd=procd
+	uci set nikki.procd.env_safe_paths='/etc/nikki/ui:/etc/nikki/run'
 	echo "nikki external-ui -> /etc/nikki/ui" >>"$LOGFILE"
 fi
 # 后续手动更新面板时拉取 fork 的 release, 与固件内置的是同一套构建。
