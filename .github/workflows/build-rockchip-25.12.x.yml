@@ -164,7 +164,7 @@ env:
   NIKKI_VERSION: prebuilt-aarch64-25.12-4b8b630
   THEME_CARBON_VERSION: v1.2.2
   THEME_VANTAGE_VERSION: v1.0.19
-  THEME_FLCLASH_VERSION: v0.3.4
+  THEME_FLCLASH_VERSION: v0.3.5
   INCLUDE_DOCKER: "no"
   DEFAULT_THEME: vantage
   INCLUDE_GEOX: "yes"
@@ -387,8 +387,8 @@ jobs:
               vantage-i18n:v1.0.19)   echo 3b7042c3fee7ffe79e07e726e44bd4e2f48b199918f35666263436049f947578 ;;
               vantage-app:v1.0.19)    echo 76b6353683bce164e7893e6bc6be8a1fd91f5a683e8c3148ecb37cf87273570b ;;
               vantage-app-i18n:v1.0.19) echo cb6de0ae0ca3e863056f8b3c80f841dbf1cd257d3098be7f5d1846228b301668 ;;
-              flclash:v0.3.4)           echo 3ad7341a07f1ed722c8e4fe2cdf89ec62293632743185cf6c1aa19d9b854a9a1 ;;
-              flclash-app:v0.3.4)       echo f93f6f248ab09055849dea57c523a8ac3b2c659c668bc6cbaed2ede1c82ebc30 ;;
+              flclash:v0.3.5)           echo 65da1dbb3a6def00c0b84201e694a44730ee59f4feb40b76448e1d3669b5ec4d ;;
+              flclash-app:v0.3.5)       echo 439a35edbaba74f3027a6f248986240d790da20b629237598c1cd2b475c96029 ;;
               *)                      echo "" ;;
             esac
           }
