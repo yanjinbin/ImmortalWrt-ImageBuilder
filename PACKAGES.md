@@ -25,8 +25,8 @@
 | luci-theme-carbon              | Carbon 主题 (上游 Release v1.2.2, SHA256 校验; 上游自有签名密钥) | [mrjoechen/luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon)        |
 | luci-theme-vantage             | Vantage 主题 (上游 Release v1.0.19, SHA256 校验; 含中文语言包) | [anothaDev/luci-theme-vantage](https://github.com/anothaDev/luci-theme-vantage)        |
 | luci-app-vantage               | Vantage 实时网络面板 (登录后首页; 上游 Release v1.0.19, 含中文语言包) | [anothaDev/luci-theme-vantage](https://github.com/anothaDev/luci-theme-vantage) |
-| luci-theme-flclash             | FlClash 主题 (Vantage 风格导航壳层 + Material You 7 色动态 Seed + 必应磨砂登录页; Release v0.4.0, SHA256 校验) | [yanjinbin/luci-theme-flclash](https://github.com/yanjinbin/luci-theme-flclash) |
-| luci-app-flclash               | FlClash Bento 实时网络面板 (UU/Nikki/rtp2httpd/Tailscale + 首页切换 + Vantage 风格上行链路/网络路径 + 终端别名徽章; Release v0.4.0, SHA256 校验) | [yanjinbin/luci-theme-flclash](https://github.com/yanjinbin/luci-theme-flclash) |
+| luci-theme-flclash             | FlClash 主题 (1:1 Vantage 壳层底座 + FlClash Cobalt Blue Material You 配色 + 必应磨砂登录页; Release v0.5.0, SHA256 校验) | [yanjinbin/luci-theme-flclash](https://github.com/yanjinbin/luci-theme-flclash) |
+| luci-app-flclash               | FlClash Bento 实时网络面板 (UU/Nikki/rtp2httpd/Tailscale + 首页切换 + Vantage 风格上行链路/网络路径 + 终端别名徽章; Release v0.5.0, SHA256 校验) | [yanjinbin/luci-theme-flclash](https://github.com/yanjinbin/luci-theme-flclash) |
 | luci-app-statistics            | 流量统计 (imm 仓库内)    | [ImmortalWrt luci feed](https://downloads.immortalwrt.org)                                             |
 | luci-app-ssr-plus              | 代理工具                | [coolsnowwolf/luci-app-ssr-plus](https://github.com/fw876/helloworld) |
 | tailscale             | ZeroTier 类似的 VPN 工具，基于 WireGuard | [tailscale/tailscale](https://github.com/tailscale/tailscale)                       |
