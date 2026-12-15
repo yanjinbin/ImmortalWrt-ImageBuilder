@@ -1,0 +1,25 @@
+#!/bin/sh /etc/rc.common
+START=99
+
+set_irq_cpu() {
+	local name="$1" mask="$2" irq
+	irq=$(awk -v n="$name" '$NF == n { sub(":", "", $1); print $1; exit }' /proc/interrupts)
+	[ -n "$irq" ] && [ -w "/proc/irq/$irq/smp_affinity" ] && echo "$mask" > "/proc/irq/$irq/smp_affinity"
+}
+
+start() {
+	# Only apply on 4-core Rockchip dual-NIC boards (e.g. NanoPi R5C)
+	[ "$(nproc 2>/dev/null || echo 1)" -ge 4 ] || return 0
+
+	set_irq_cpu "eth1-0"  2
+	set_irq_cpu "eth1-16" 4
+	set_irq_cpu "eth1-18" 1
+	set_irq_cpu "eth0-0"  8
+	set_irq_cpu "eth0-16" 2
+	set_irq_cpu "eth0-18" 8
+
+	for q in /sys/class/net/eth0/queues/rx-* /sys/class/net/eth1/queues/rx-*; do
+		[ -w "$q/rps_cpus" ] && echo f > "$q/rps_cpus"
+		[ -w "$q/rps_flow_cnt" ] && echo 16384 > "$q/rps_flow_cnt"
+	done
+}

@@ -16,7 +16,7 @@
 | luci-theme-kucat      | 酷猫主题                  | [sirpdboy/luci-theme-kucat](https://github.com/sirpdboy/luci-theme-kucat)                 |
 | luci-app-mosdns                | 高性能 DNS 分流器，支持 DoH/DoQ 等         | [sbwml/luci-app-mosdns](https://github.com/sbwml/luci-app-mosdns)                     |
 | luci-app-nekobox               | 代理工具      | [Thaolga/luci-app-nekobox](https://github.com/Thaolga/openwrt-nekobox)       |
-| luci-app-nikki                 | 代理工具 (fork prebuilt release; nikki 2026.04.08-r1 / luci-app-nikki 1.26.1-r1 @ 4b8b630)   | [yanjinbin/OpenWrt-nikki](https://github.com/yanjinbin/OpenWrt-nikki) (nikki / luci-app-nikki；Mihomo 1.19.34 由工作流独立下载) |
+| luci-app-nikki                 | 代理工具 (fork prebuilt release; nikki 2026.04.08-r1 / luci-app-nikki 1.26.1-r1 @ 4b8b630)   | [yanjinbin/OpenWrt-nikki](https://github.com/yanjinbin/OpenWrt-nikki) (nikki / luci-app-nikki；Mihomo 1.19.35 由工作流独立下载) |
 | luci-theme-uniwrt              | UniWRT 主题 (fork prebuilt release @ adef3c1) | [yanjinbin/uniwrt-luci](https://github.com/yanjinbin/uniwrt-luci)                                          |
 | luci-theme-footstrap           | Footstrap 主题 (fork prebuilt release @ eb24dd5) | [yanjinbin/luci-theme-footstrap](https://github.com/yanjinbin/luci-theme-footstrap)                     |
 | luci-theme-openwrt             | OpenWrt 官方主题 (imm 仓库内) | [ImmortalWrt luci feed](https://downloads.immortalwrt.org)                                             |
@@ -25,6 +25,8 @@
 | luci-theme-carbon              | Carbon 主题 (上游 Release v1.2.2, SHA256 校验; 上游自有签名密钥) | [mrjoechen/luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon)        |
 | luci-theme-vantage             | Vantage 主题 (上游 Release v1.0.19, SHA256 校验; 含中文语言包) | [anothaDev/luci-theme-vantage](https://github.com/anothaDev/luci-theme-vantage)        |
 | luci-app-vantage               | Vantage 实时网络面板 (登录后首页; 上游 Release v1.0.19, 含中文语言包) | [anothaDev/luci-theme-vantage](https://github.com/anothaDev/luci-theme-vantage) |
+| luci-theme-flclash             | FlClash 主题 (Material You 7 色动态 Seed; 自有仓库 Release v0.1.15, SHA256 校验) | [yanjinbin/luci-theme-flclash](https://github.com/yanjinbin/luci-theme-flclash) |
+| luci-app-flclash               | FlClash Bento 实时网络面板 (UU/Nikki/rtp2httpd/Tailscale + 首页切换 + 硬件悬停详情; Release v0.1.15, SHA256 校验) | [yanjinbin/luci-theme-flclash](https://github.com/yanjinbin/luci-theme-flclash) |
 | luci-app-statistics            | 流量统计 (imm 仓库内)    | [ImmortalWrt luci feed](https://downloads.immortalwrt.org)                                             |
 | luci-app-ssr-plus              | 代理工具                | [coolsnowwolf/luci-app-ssr-plus](https://github.com/fw876/helloworld) |
 | tailscale             | ZeroTier 类似的 VPN 工具，基于 WireGuard | [tailscale/tailscale](https://github.com/tailscale/tailscale)                       |

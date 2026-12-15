@@ -31,9 +31,9 @@ echo "LuCI 登录时长预置为 ${LOGIN_DAYS} 天"
 # 它同时盖掉 Carbon 等上游主题 uci-defaults 自行设置的默认主题。
 DEFAULT_THEME="${DEFAULT_THEME:-vantage}"
 case "$DEFAULT_THEME" in
-    vantage|carbon|bootstrap) ;;
+    vantage|carbon|flclash|bootstrap) ;;
     *)
-        echo "错误: DEFAULT_THEME 只支持 vantage/carbon/bootstrap, 当前: $DEFAULT_THEME"
+        echo "错误: DEFAULT_THEME 只支持 vantage/carbon/flclash/bootstrap, 当前: $DEFAULT_THEME"
         exit 1
         ;;
 esac
@@ -209,6 +209,8 @@ PACKAGES="$PACKAGES luci-theme-carbon"
 PACKAGES="$PACKAGES luci-theme-vantage luci-i18n-vantage-theme-zh-cn"
 # Vantage dashboard 插件 (登录后首页的实时面板, 只读状态 + 终端命名) + 中文语言包
 PACKAGES="$PACKAGES luci-app-vantage luci-i18n-vantage-zh-cn"
+# FlClash 主题 + 实时网络面板插件 (yanjinbin/luci-theme-flclash Release APK)
+PACKAGES="$PACKAGES luci-theme-flclash luci-app-flclash"
 # ============= 流量统计 (imm 官方) =============
 PACKAGES="$PACKAGES luci-app-statistics luci-i18n-statistics-zh-cn"
 # collectd 常用统计模块: CPU / 内存 / 负载 / 接口流量 / 磁盘 / 传感器温度 (lm-sensors 自动依赖)

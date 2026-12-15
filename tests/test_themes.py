@@ -24,6 +24,7 @@ class BuiltinThemeTest(unittest.TestCase):
         for name, env in (
             ("theme_carbon_version", "THEME_CARBON_VERSION"),
             ("theme_vantage_version", "THEME_VANTAGE_VERSION"),
+            ("theme_flclash_version", "THEME_FLCLASH_VERSION"),
         ):
             self.assertNotIn(name, self.workflow)
             self.assertIn("${{ env.%s }}" % env, self.workflow)
@@ -43,6 +44,7 @@ class BuiltinThemeTest(unittest.TestCase):
         self.assertIn("theme_sha256()", self.workflow)
         self.assertIn("$(theme_sha256 carbon", self.workflow)
         self.assertIn("$(theme_sha256 vantage", self.workflow)
+        self.assertIn("$(theme_sha256 flclash", self.workflow)
 
     def test_workflow_downloads_vantage_chinese_language_pack(self):
         self.assertIn("luci-i18n-vantage-theme-zh-cn-.*\\.apk", self.workflow)
@@ -68,11 +70,21 @@ class BuiltinThemeTest(unittest.TestCase):
         self.assertIn('PACKAGES="$PACKAGES luci-app-vantage luci-i18n-vantage-zh-cn"', self.build)
 
     def test_build_installs_themes(self):
-        for package in ("luci-theme-carbon", "luci-theme-vantage"):
+        for package in ("luci-theme-carbon", "luci-theme-vantage", "luci-theme-flclash"):
             self.assertIn('PACKAGES="$PACKAGES %s' % package, self.build)
+        self.assertIn('PACKAGES="$PACKAGES luci-theme-flclash luci-app-flclash"', self.build)
         for removed in ("luci-theme-aeris", "luci-theme-footstrap", "luci-theme-uniwrt"):
             self.assertNotIn(removed, self.build)
         self.assertIn("luci-i18n-vantage-theme-zh-cn", self.build.split('PACKAGES="$PACKAGES luci-theme-vantage')[1].split("\n")[0])
+
+    def test_workflow_downloads_and_verifies_flclash_theme_and_app(self):
+        self.assertIn("fetch_release yanjinbin/luci-theme-flclash", self.workflow)
+        self.assertIn("'^luci-theme-flclash-.*\\.apk$' apk theme-flclash.pkg", self.workflow)
+        self.assertIn("'^luci-app-flclash-.*\\.apk$' apk theme-flclash-app.pkg", self.workflow)
+        self.assertIn("f4741e1f421350c11f6b5aef096ff3224fd25f5c7942b6de296fd311288d711d", self.workflow)
+        self.assertIn("8926ac98670333e86b03e8d2a5712c525031db7a0c5791c579cb0fc80dd5cc81", self.workflow)
+        self.assertIn("grep -q '^luci-theme-flclash - '", self.workflow)
+        self.assertIn("grep -q '^luci-app-flclash - '", self.workflow)
 
     def test_carbon_apk_is_taken_verbatim_by_its_own_name(self):
         # Carbon ships APKs signed with its own key, named luci-theme-carbon-<ver>-r1.apk;
@@ -110,7 +122,7 @@ class DefaultThemeTest(unittest.TestCase):
     def test_build_writes_the_theme_choice(self):
         self.assertIn('DEFAULT_THEME="${DEFAULT_THEME:-vantage}"', self.build)
         self.assertIn("/files/etc/luci-default-theme", self.build)
-        for theme in ("vantage", "carbon", "bootstrap"):
+        for theme in ("vantage", "carbon", "flclash", "bootstrap"):
             self.assertIn(theme, self.build)
 
     def run_theme_script(self, default_theme=None, installed=("vantage",)):

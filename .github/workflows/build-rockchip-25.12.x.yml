@@ -81,11 +81,12 @@ on:
         required: true
         default: "192.168.1.1"
       mihomo_version:
-        description: "mihomo 版本 (默认 1.19.34, 可选 latest 最新版)"
+        description: "mihomo 版本 (默认 1.19.35, 可选 latest 最新版)"
         required: true
         type: choice
-        default: "1.19.34"
+        default: "1.19.35"
         options:
+          - "1.19.35"
           - "1.19.34"
           - "1.19.33"
           - "1.19.32"
@@ -163,6 +164,7 @@ env:
   NIKKI_VERSION: prebuilt-aarch64-25.12-4b8b630
   THEME_CARBON_VERSION: v1.2.2
   THEME_VANTAGE_VERSION: v1.0.19
+  THEME_FLCLASH_VERSION: v0.1.15
   INCLUDE_DOCKER: "no"
   DEFAULT_THEME: vantage
   INCLUDE_GEOX: "yes"
@@ -385,6 +387,8 @@ jobs:
               vantage-i18n:v1.0.19)   echo 3b7042c3fee7ffe79e07e726e44bd4e2f48b199918f35666263436049f947578 ;;
               vantage-app:v1.0.19)    echo 76b6353683bce164e7893e6bc6be8a1fd91f5a683e8c3148ecb37cf87273570b ;;
               vantage-app-i18n:v1.0.19) echo cb6de0ae0ca3e863056f8b3c80f841dbf1cd257d3098be7f5d1846228b301668 ;;
+              flclash:v0.1.15)          echo f4741e1f421350c11f6b5aef096ff3224fd25f5c7942b6de296fd311288d711d ;;
+              flclash-app:v0.1.15)      echo 8926ac98670333e86b03e8d2a5712c525031db7a0c5791c579cb0fc80dd5cc81 ;;
               *)                      echo "" ;;
             esac
           }
@@ -408,6 +412,13 @@ jobs:
           fetch_release anothaDev/luci-theme-vantage "${{ env.THEME_VANTAGE_VERSION }}" \
             '^luci-i18n-vantage-zh-cn-.*\.apk$' apk theme-vantage-app-i18n.pkg \
             "$(theme_sha256 vantage-app-i18n "${{ env.THEME_VANTAGE_VERSION }}")"
+          # FlClash 主题 + 实时网络面板插件 (自有仓库 Release APK)
+          fetch_release yanjinbin/luci-theme-flclash "${{ env.THEME_FLCLASH_VERSION }}" \
+            '^luci-theme-flclash-.*\.apk$' apk theme-flclash.pkg \
+            "$(theme_sha256 flclash "${{ env.THEME_FLCLASH_VERSION }}")"
+          fetch_release yanjinbin/luci-theme-flclash "${{ env.THEME_FLCLASH_VERSION }}" \
+            '^luci-app-flclash-.*\.apk$' apk theme-flclash-app.pkg \
+            "$(theme_sha256 flclash-app "${{ env.THEME_FLCLASH_VERSION }}")"
           for f in /tmp/theme-*.pkg; do
             echo "主题包 $(basename "$f"): sha256=$(sha256sum "$f" | cut -d' ' -f1)"
           done
@@ -431,6 +442,7 @@ jobs:
           echo "NIKKI_COMMIT=${NIKKI_COMMIT:-latest}" >> "$GITHUB_ENV"
           echo "THEME_CARBON_TAG=$(cat /tmp/theme-carbon.pkg.tag 2>/dev/null || echo latest)" >> "$GITHUB_ENV"
           echo "THEME_VANTAGE_TAG=$(cat /tmp/theme-vantage.pkg.tag 2>/dev/null || echo latest)" >> "$GITHUB_ENV"
+          echo "THEME_FLCLASH_TAG=$(cat /tmp/theme-flclash.pkg.tag 2>/dev/null || echo latest)" >> "$GITHUB_ENV"
           echo "NIKKI_VER=${NIKKI_VER:-unknown}" >> "$GITHUB_ENV"
           echo "LUCI_NIKKI_VER=${LUCI_NIKKI_VER:-unknown}" >> "$GITHUB_ENV"
           echo "✅ nikki @ ${NIKKI_COMMIT:-latest}"
@@ -575,6 +587,10 @@ jobs:
             grep -q '^luci-theme-vantage - ' "$manifest"
             grep -q '^luci-theme-carbon - ' "$manifest" \
               || { echo "错误: 固件缺少 luci-theme-carbon (APK 未导入或安装失败)" >&2; exit 1; }
+            grep -q '^luci-theme-flclash - ' "$manifest" \
+              || { echo "错误: 固件缺少 luci-theme-flclash (APK 未导入或安装失败)" >&2; exit 1; }
+            grep -q '^luci-app-flclash - ' "$manifest" \
+              || { echo "错误: 固件缺少 luci-app-flclash (APK 未导入或安装失败)" >&2; exit 1; }
           done
           if jq -e '.inputs.enable_pppoe == "yes" and (.inputs.pppoe_account // "") == ""' \
             "$GITHUB_EVENT_PATH" >/dev/null; then
@@ -673,7 +689,8 @@ jobs:
               echo "- 代理数据: 未内置 (运行时按需下载)"
             fi
             echo "- 默认主题: ${{ env.DEFAULT_THEME }}"
-            echo "- 内置主题: luci-theme-carbon @ $THEME_CARBON_TAG / luci-theme-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包) / luci-theme-openwrt & bootstrap (imm 内置)"
+            echo "- 内置主题: luci-theme-flclash @ $THEME_FLCLASH_TAG / luci-theme-carbon @ $THEME_CARBON_TAG / luci-theme-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包) / luci-theme-openwrt & bootstrap (imm 内置)"
+            echo "- FlClash 面板: luci-app-flclash @ $THEME_FLCLASH_TAG (Bento 实时网络面板 + UU/Nikki/rtp2httpd 快捷入口)"
             echo "- Vantage 面板: luci-app-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包)，登录后首页为实时网络面板"
             # 版本号一律从固件 manifest 读，不手写，避免与固件内容不一致。
             manifest_for() { awk -v p="$1" '$1 == p { print $3; exit }' "${manifests[@]}"; }

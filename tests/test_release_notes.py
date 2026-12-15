@@ -19,7 +19,7 @@ class ReleaseNotesFactsTest(unittest.TestCase):
         # env.UNIWRT_VERSION is literally "latest"; echoing it made the notes
         # claim a version that was not built.
         for variable in ("NIKKI_VERSION", "THEME_CARBON_VERSION",
-                         "THEME_VANTAGE_VERSION"):
+                         "THEME_VANTAGE_VERSION", "THEME_FLCLASH_VERSION"):
             with self.subTest(variable=variable):
                 self.assertNotIn("${{ env.%s }}" % variable, self.body)
 
@@ -27,6 +27,7 @@ class ReleaseNotesFactsTest(unittest.TestCase):
         self.assertIn("$NIKKI_TAG", self.body)
         self.assertIn("$THEME_CARBON_TAG", self.body)
         self.assertIn("$THEME_VANTAGE_TAG", self.body)
+        self.assertIn("$THEME_FLCLASH_TAG", self.body)
         # Tags are captured from the downloaded release, not from the inputs.
         self.assertIn("NIKKI_TAG=\"$(cat /tmp/nikki.tar.gz.tag", self.workflow)
 
