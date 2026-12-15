@@ -1,0 +1,518 @@
+/*
+ * login-bing.css — Fullscreen Microsoft Bing Wallpaper + Frosted Glass Login
+ * Overlay for luci-theme-vantage login page; 100% offline-safe with gradient fallback.
+ */
+
+:root {
+  color-scheme: light dark;
+  --lg-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --lg-display: "SF Pro Display", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --lg-card: light-dark(rgba(252, 248, 249, 0.78), rgba(22, 24, 28, 0.76));
+  --lg-input: light-dark(rgba(255, 255, 255, 0.88), rgba(38, 41, 48, 0.82));
+  --lg-ink: light-dark(#181c23, #f5f6ff);
+  --lg-muted: light-dark(#4a5160, #b8becf);
+  --lg-rule: light-dark(rgba(24, 28, 35, 0.11), rgba(255, 255, 255, 0.13));
+  --lg-specular: light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.11));
+  --lg-primary: light-dark(#007aff, #3b82f6);
+  --lg-btn-bg: light-dark(#181c23, #3b82f6);
+  --lg-btn-fg: #ffffff;
+  --lg-err-bg: light-dark(#ffdad6, #7a1c1c);
+  --lg-err-fg: light-dark(#93000a, #ffdad6);
+  --lg-info-bg: light-dark(rgba(0, 122, 255, 0.12), rgba(59, 130, 246, 0.22));
+  --lg-info-fg: light-dark(#0055b3, #bfdbfe);
+}
+
+html[data-darkmode="true"] { color-scheme: dark; }
+html[data-darkmode="false"] { color-scheme: light; }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body.vt-bing-body {
+  margin: 0;
+  min-height: 100dvh;
+  font: 14px / 1.5 var(--lg-sans);
+  color: var(--lg-ink);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Fullscreen 3-layer backdrop (ambient gradient + glowing orbs + Bing/local photo) */
+.fl-login-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.fl-login-gradient {
+  position: absolute;
+  inset: 0;
+  transition: background 0.7s ease;
+  background: linear-gradient(135deg, #1b2845 0%, #274060 45%, #3b6998 100%);
+}
+body[data-grad="1"] .fl-login-gradient {
+  background: linear-gradient(135deg, #2b193d 0%, #4b2a63 50%, #8f3d7a 100%);
+}
+body[data-grad="2"] .fl-login-gradient {
+  background: linear-gradient(135deg, #0f2c27 0%, #165446 50%, #257a62 100%);
+}
+body[data-grad="3"] .fl-login-gradient {
+  background: linear-gradient(135deg, #331e16 0%, #7a3e1d 52%, #c96f2d 100%);
+}
+body[data-grad="4"] .fl-login-gradient {
+  background: linear-gradient(135deg, #161822 0%, #262b40 50%, #3d486b 100%);
+}
+
+.fl-login-orb {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(80px);
+  opacity: 0.45;
+  pointer-events: none;
+}
+.fl-login-orb.o1 {
+  width: 520px; height: 520px;
+  top: -120px; left: -80px;
+  background: #38bdf8;
+}
+.fl-login-orb.o2 {
+  width: 480px; height: 480px;
+  bottom: -140px; right: -80px;
+  background: #a855f7;
+}
+
+.fl-login-photo {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+.fl-login-photo.is-visible {
+  opacity: 1;
+}
+
+.fl-login-scrim {
+  position: absolute;
+  inset: 0;
+  background: light-dark(rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.36));
+}
+
+/* Centered Frosted Glass Card */
+.fl-login-stage {
+  position: relative;
+  z-index: 2;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.fl-glass-card {
+  width: min(410px, 100%);
+  padding: 28px 28px 26px;
+  border-radius: 26px;
+  background: var(--lg-card);
+  border: 1px solid var(--lg-rule);
+  backdrop-filter: blur(26px) saturate(1.55);
+  -webkit-backdrop-filter: blur(26px) saturate(1.55);
+  box-shadow:
+    inset 0 1px 0 var(--lg-specular),
+    0 24px 60px -14px rgba(0, 0, 0, 0.38);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  transition: background 0.28s ease, backdrop-filter 0.28s ease, box-shadow 0.28s ease;
+}
+
+body[data-card="solid"] .fl-glass-card {
+  background: light-dark(#fcf8f9, #1c1d21);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 24px 60px -14px rgba(0, 0, 0, 0.45);
+}
+
+.fl-login-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fl-login-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fl-login-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vt-login-mark {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.vt-brand-tile {
+  fill: light-dark(#181c23, #111318);
+  stroke: light-dark(rgba(24, 28, 35, 0.14), rgba(255, 255, 255, 0.14));
+}
+.vt-brand-l {
+  stroke: #84cc16;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  fill: none;
+}
+.vt-brand-r {
+  stroke: #ffffff;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  fill: none;
+}
+.vt-brand-dot {
+  fill: #84cc16;
+}
+
+.fl-login-title {
+  margin: 0;
+  font-family: var(--lg-display);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.fl-login-model {
+  font-size: 12.5px;
+  color: var(--lg-muted);
+}
+
+/* Light / Dark Switcher Pill */
+.fl-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  background: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.10));
+}
+
+.fl-mode-btn {
+  width: 30px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--lg-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.fl-mode-btn[aria-pressed="true"] {
+  background: light-dark(#181c23, #f5f6ff);
+  color: light-dark(#ffffff, #131315);
+}
+.fl-mode-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Alerts */
+.fl-login-err,
+.fl-login-info {
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.fl-login-err {
+  background: var(--lg-err-bg);
+  color: var(--lg-err-fg);
+}
+.fl-login-info {
+  background: var(--lg-info-bg);
+  color: var(--lg-info-fg);
+}
+
+/* Form Fields */
+.fl-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.fl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fl-field label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lg-muted);
+}
+
+.fl-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.fl-input-icon {
+  position: absolute;
+  left: 13px;
+  color: var(--lg-muted);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.fl-input-icon svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fl-input-wrap input {
+  width: 100%;
+  height: 44px;
+  padding: 0 40px 0 38px;
+  border-radius: 13px;
+  border: 1px solid var(--lg-rule);
+  background: var(--lg-input);
+  color: var(--lg-ink);
+  font: inherit;
+  font-size: 14.5px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.fl-input-wrap input.is-plain {
+  padding-left: 14px;
+}
+.fl-input-wrap input:focus {
+  border-color: var(--lg-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-primary) 22%, transparent);
+}
+
+.fl-eye-btn {
+  position: absolute;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lg-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.fl-eye-btn:hover { color: var(--lg-ink); }
+.fl-eye-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Submit Button */
+.fl-submit-btn {
+  height: 46px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--lg-btn-bg);
+  color: var(--lg-btn-fg);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.32);
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+.fl-submit-btn:hover { filter: brightness(1.08); }
+.fl-submit-btn:active { transform: scale(0.98); }
+
+/* Bottom Corner Chrome */
+.fl-login-credit {
+  position: fixed;
+  left: 20px;
+  bottom: 16px;
+  z-index: 3;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.84);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.fl-login-actions {
+  position: fixed;
+  right: 20px;
+  bottom: 14px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fl-bg-switch {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: light-dark(rgba(255, 255, 255, 0.84), rgba(22, 24, 28, 0.78));
+  color: light-dark(#181c23, #f5f6ff);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+.fl-bg-switch:hover {
+  background: light-dark(#ffffff, rgba(38, 41, 48, 0.92));
+}
+.fl-bg-switch:active { transform: scale(0.96); }
+.fl-bg-switch[aria-expanded="true"] {
+  border-color: var(--lg-primary);
+}
+.fl-bg-switch svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Inline Frosted Settings Popover */
+.fl-login-popover {
+  position: fixed;
+  right: 20px;
+  bottom: 58px;
+  z-index: 5;
+  width: 264px;
+  padding: 14px 15px;
+  border-radius: 18px;
+  background: var(--lg-card);
+  border: 1px solid var(--lg-rule);
+  backdrop-filter: blur(24px) saturate(1.55);
+  -webkit-backdrop-filter: blur(24px) saturate(1.55);
+  box-shadow:
+    inset 0 1px 0 var(--lg-specular),
+    0 18px 44px -10px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.fl-login-popover.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.fl-pop-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fl-pop-row.is-inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.fl-pop-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lg-muted);
+}
+
+.fl-pop-segs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 10px;
+  background: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.08));
+}
+.fl-pop-seg {
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--lg-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.fl-pop-seg[aria-pressed="true"] {
+  background: light-dark(#181c23, #f5f6ff);
+  color: light-dark(#ffffff, #131315);
+}
+
+.fl-pop-toggle {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  border: 0;
+  padding: 0;
+  background: light-dark(rgba(0, 0, 0, 0.18), rgba(255, 255, 255, 0.20));
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+.fl-pop-toggle::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s ease;
+}
+.fl-pop-toggle[aria-checked="true"] {
+  background: var(--lg-primary);
+}
+.fl-pop-toggle[aria-checked="true"]::after {
+  transform: translateX(16px);
+}
+
+@media (max-width: 520px) {
+  .fl-login-credit { display: none; }
+  .fl-login-actions { right: 14px; bottom: 14px; }
+  .fl-login-popover { right: 14px; bottom: 56px; }
+}
