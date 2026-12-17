@@ -1,0 +1,17 @@
+{
+	"luci-app-probe": {
+		"description": "Grant access to dashboard probe monitor configuration and header preflight check",
+		"read": {
+			"ubus": {
+				"luci.probe": [ "check" ]
+			},
+			"uci": [ "probe" ]
+		},
+		"write": {
+			"ubus": {
+				"luci.probe": [ "set_config" ]
+			},
+			"uci": [ "probe" ]
+		}
+	}
+}

@@ -1,0 +1,190 @@
+#!/usr/bin/env ucode
+'use strict';
+
+import { popen, readfile } from 'fs';
+import { cursor } from 'uci';
+
+const DEFAULT_URL = 'https://cf-server-monitor.yanjinbin.workers.dev/';
+const ALLOWED_HEIGHTS = {
+	'calc(100vh - 150px)': true,
+	'700px': true,
+	'850px': true,
+	'1000px': true
+};
+
+function trim(s) {
+	return s ? replace(s, /^\s+|\s+$/g, '') : '';
+}
+
+function isValidHttpUrl(u) {
+	if (type(u) != 'string') return false;
+	if (length(u) < 10 || length(u) > 2048) return false;
+	return !!match(u, /^https?:\/\/[A-Za-z0-9._~:\/?#@!$&()*+,;=%-]+$/);
+}
+
+function shQuote(s) {
+	return "'" + replace(s, "'", "'\\''") + "'";
+}
+
+function runCurlCheck(url, insecure) {
+	let kFlag = insecure ? '-k ' : '';
+	let cmd = 'curl -sSL ' + kFlag + '--max-time 5 --connect-timeout 3 -I -D - -o /dev/null -w "\\n__CURL_META__\\t%{http_code}\\t%{url_effective}\\n" -- ' + shQuote(url) + ' 2>&1';
+	let p = popen(cmd, 'r');
+	let out = p ? p.read('all') : '';
+	let rc = p ? p.close() : -1;
+
+	if (rc == 0 && match(out, /__CURL_META__\t405\t/)) {
+		cmd = 'curl -sSL ' + kFlag + '--max-time 5 --connect-timeout 3 -r 0-0 -D - -o /dev/null -w "\\n__CURL_META__\\t%{http_code}\\t%{url_effective}\\n" -- ' + shQuote(url) + ' 2>&1';
+		p = popen(cmd, 'r');
+		out = p ? p.read('all') : '';
+		rc = p ? p.close() : -1;
+	}
+	return { rc, out };
+}
+
+function parseHeaders(rawOut) {
+	let httpCode = 0;
+	let effectiveUrl = '';
+	let lines = split(replace(rawOut || '', /\r/g, ''), '\n');
+
+	let xfo = '';
+	let csp = '';
+	let inBlock = false;
+
+	for (let line in lines) {
+		let mMeta = match(line, /^__CURL_META__\t(\d+)\t(.*)$/);
+		if (mMeta) {
+			httpCode = int(mMeta[1]);
+			effectiveUrl = trim(mMeta[2]);
+			continue;
+		}
+		if (match(line, /^HTTP\/\d/)) {
+			xfo = '';
+			csp = '';
+			inBlock = true;
+			continue;
+		}
+		if (trim(line) == '') {
+			inBlock = false;
+			continue;
+		}
+		if (!inBlock) continue;
+
+		let mXfo = match(line, /^x-frame-options:\s*(.+)$/i);
+		if (mXfo) xfo = trim(mXfo[1]);
+
+		let mCsp = match(line, /^content-security-policy:\s*(.+)$/i);
+		if (mCsp) csp = csp ? (csp + '; ' + trim(mCsp[1])) : trim(mCsp[1]);
+	}
+
+	let frameAncestors = '';
+	if (csp) {
+		let directives = split(csp, ';');
+		for (let d in directives) {
+			let td = trim(d);
+			let mFa = match(td, /^frame-ancestors\s+(.+)$/i);
+			if (mFa) {
+				frameAncestors = trim(mFa[1]);
+				break;
+			}
+		}
+	}
+
+	return {
+		http_code: httpCode,
+		effective_url: effectiveUrl,
+		x_frame_options: xfo,
+		frame_ancestors: frameAncestors
+	};
+}
+
+let methods = {
+	check: {
+		args: { url: '' },
+		call: function(req) {
+			let u = trim(req && req.url ? req.url : '');
+			if (!isValidHttpUrl(u)) {
+				return { ok: false, error: 'invalid_url' };
+			}
+			let res = runCurlCheck(u, false);
+			let tlsWarning = false;
+			if (res.rc == 60 || res.rc == 51 || match(res.out || '', /SSL certificate problem/i)) {
+				tlsWarning = true;
+				res = runCurlCheck(u, true);
+			}
+			if (res.rc != 0) {
+				return {
+					ok: false,
+					reachable: false,
+					tls_warning: tlsWarning,
+					curl_exit: res.rc,
+					error: trim(res.out)
+				};
+			}
+			let parsed = parseHeaders(res.out);
+			return {
+				ok: true,
+				reachable: parsed.http_code > 0,
+				tls_warning: tlsWarning,
+				http_code: parsed.http_code,
+				effective_url: parsed.effective_url || u,
+				x_frame_options: parsed.x_frame_options,
+				frame_ancestors: parsed.frame_ancestors
+			};
+		}
+	},
+	set_config: {
+		args: {
+			url: DEFAULT_URL,
+			open_mode: 'embed',
+			strict_sandbox: '0',
+			height: 'calc(100vh - 150px)',
+			hide_bar: '0'
+		},
+		call: function(req) {
+			let url = trim(req && req.url != null ? '' + req.url : '');
+			if (!url) url = DEFAULT_URL;
+			if (!isValidHttpUrl(url)) {
+				return { ok: false, error: 'invalid_url' };
+			}
+			let openMode = (req && req.open_mode == 'new_tab') ? 'new_tab' : 'embed';
+			let strictSandbox = (req && (req.strict_sandbox == '1' || req.strict_sandbox === true)) ? '1' : '0';
+			let hideBar = (req && (req.hide_bar == '1' || req.hide_bar === true)) ? '1' : '0';
+			let height = (req && type(req.height) == 'string' && ALLOWED_HEIGHTS[req.height]) ? req.height : 'calc(100vh - 150px)';
+
+			let c = cursor();
+			if (!c.get('probe', 'global')) {
+				c.set('probe', 'global', 'probe');
+			}
+			c.set('probe', 'global', 'url', url);
+			c.set('probe', 'global', 'open_mode', openMode);
+			c.set('probe', 'global', 'strict_sandbox', strictSandbox);
+			c.set('probe', 'global', 'height', height);
+			c.set('probe', 'global', 'hide_bar', hideBar);
+			c.commit('probe');
+
+			return {
+				ok: true,
+				url: url,
+				open_mode: openMode,
+				strict_sandbox: strictSandbox,
+				height: height,
+				hide_bar: hideBar
+			};
+		}
+	}
+};
+
+if (ARGV[0] == 'list') {
+	let spec = {};
+	for (let k in methods)
+		spec[k] = methods[k].args || {};
+	print(sprintf('%J\n', spec));
+} else if (ARGV[0] == 'call' && methods[ARGV[1]]) {
+	let stdinRaw = readfile('/dev/stdin');
+	let req = null;
+	try { req = stdinRaw ? json(stdinRaw) : {}; } catch (_) { req = {}; }
+	print(sprintf('%J\n', methods[ARGV[1]].call(req)));
+} else {
+	print('{"error":"unknown method"}\n');
+}
