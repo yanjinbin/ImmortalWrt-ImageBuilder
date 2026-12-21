@@ -697,9 +697,8 @@ jobs:
               done
             fi
           done
-          for mrs in files/etc/nikki/run/ruleset/hagezi-pro-mini.mrs files/etc/nikki/run/ruleset/hagezi-tif-mini.mrs; do
-            [ -s "$mrs" ] || { echo "错误: 缺少预编译 HaGeZi 规则集 $mrs" >&2; exit 1; }
-          done
+          [ -s files/etc/nikki/run/ruleset/hagezi-pro-mini.mrs ] \
+            || { echo "错误: 缺少预编译 HaGeZi 规则集 files/etc/nikki/run/ruleset/hagezi-pro-mini.mrs" >&2; exit 1; }
           [ -s custom/sqm-settings ] || { echo "错误: 缺少 custom/sqm-settings" >&2; exit 1; }
           if jq -e '.inputs.enable_pppoe == "yes" and (.inputs.pppoe_account // "") == ""' \
             "$GITHUB_EVENT_PATH" >/dev/null; then
@@ -800,9 +799,9 @@ jobs:
             echo "- 代理: 仅 Nikki；不再预置 Momo / sing-box"
             echo "- 游戏加速: $UU_PACKAGE_NAME (lmq8267 官方 APK，修复离线安装脚本)，默认关闭；启用时下载网易 UU 二进制"
             if [ "${{ env.INCLUDE_GEOX }}" = "yes" ]; then
-              echo "- 代理数据: 内置 geoip.dat / geosite.dat / country.mmdb / ASN.mmdb (Loyalsoldier latest release) + 预编译 HaGeZi PRO/TIF Mini .mrs (每日 03:30 自动更新)"
+              echo "- 代理数据: 内置 geoip.dat / geosite.dat / country.mmdb / ASN.mmdb (Loyalsoldier latest release) + 预编译 HaGeZi PRO Mini .mrs (每日 03:30 自动更新)"
             else
-              echo "- 代理数据: 未内置 geox (已预编译 HaGeZi PRO/TIF Mini .mrs)"
+              echo "- 代理数据: 未内置 geox (已预编译 HaGeZi PRO Mini .mrs)"
             fi
             echo "- 默认主题: ${{ env.DEFAULT_THEME }}"
             echo "- 内置主题: luci-theme-flclash @ $THEME_FLCLASH_TAG / luci-theme-carbon @ $THEME_CARBON_TAG / luci-theme-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包) / luci-theme-openwrt & bootstrap (imm 内置)"

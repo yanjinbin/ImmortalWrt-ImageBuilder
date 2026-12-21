@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pre-compile HaGeZi Multi PRO mini + TIF Mini domain rulesets (.mrs) at build time
+# Pre-compile HaGeZi Multi PRO mini domain ruleset (.mrs) at build time
 # so mihomo can load /etc/nikki/mixin.yaml immediately on first boot without network.
 #
 # Usage: bash shell/nikki-hagezi.sh <host-mihomo-bin> <files-dir>
@@ -52,4 +52,3 @@ build_one() {
 }
 
 build_one "hagezi-pro-mini" "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro.mini-onlydomains.txt"
-build_one "hagezi-tif-mini" "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/tif.mini-onlydomains.txt"

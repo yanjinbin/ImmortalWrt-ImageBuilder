@@ -72,10 +72,14 @@ class R5CServicesIntegrationTest(unittest.TestCase):
         self.assertTrue(mixin.is_file())
         self.assertTrue(os.access(updater, os.X_OK))
         self.assertTrue(os.access(builder, os.X_OK))
-        self.assertIn("hagezi-pro-mini.mrs", mixin.read_text(encoding="utf-8"))
-        self.assertIn("hagezi-tif-mini.mrs", mixin.read_text(encoding="utf-8"))
+        mixin_text = mixin.read_text(encoding="utf-8")
+        self.assertIn("hagezi-pro-mini.mrs", mixin_text)
+        self.assertNotIn("hagezi-tif-mini", mixin_text)
+        self.assertNotIn("hagezi-tif-mini", updater.read_text(encoding="utf-8"))
+        self.assertNotIn("hagezi-tif-mini", builder.read_text(encoding="utf-8"))
         self.assertIn("shell/nikki-hagezi.sh", self.workflow)
         self.assertIn("files/etc/nikki/run/ruleset/hagezi-pro-mini.mrs", self.workflow)
+        self.assertNotIn("hagezi-tif-mini", self.workflow)
 
     def test_docker_and_neko_master_files(self):
         self.assertIn("include_docker:", self.workflow)
@@ -294,9 +298,8 @@ class Rtp2httpdAndNikkiBehaviourTest(unittest.TestCase):
             out_missing = run_once()
             self.assertNotIn("nikki.mixin.mixin_file_content=1", out_missing)
 
-            # With both .mrs files present, mixin_file_content is enabled and cron is idempotent.
+            # With hagezi-pro-mini.mrs present, mixin_file_content is enabled and cron is idempotent.
             (ruleset / "hagezi-pro-mini.mrs").write_bytes(b"MRS1")
-            (ruleset / "hagezi-tif-mini.mrs").write_bytes(b"MRS2")
             out_ready = run_once()
             self.assertIn("uci set nikki.mixin.mixin_file_content=1", out_ready)
             run_once()

@@ -32,4 +32,3 @@ build_one() {
 }
 
 build_one "hagezi-pro-mini" "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro.mini-onlydomains.txt"
-build_one "hagezi-tif-mini" "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/tif.mini-onlydomains.txt"

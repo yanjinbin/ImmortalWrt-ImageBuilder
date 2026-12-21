@@ -64,10 +64,9 @@ uci -q get nikki.mixin.api_secret >/dev/null 2>&1 || uci set nikki.mixin.api_sec
 
 # 仅当内置 mixin.yaml 与预编译 HaGeZi .mrs 都就位时启用 mixin 文件，避免 mihomo 校验失败
 if [ -s /etc/nikki/mixin.yaml ] \
-	&& [ -s /etc/nikki/run/ruleset/hagezi-pro-mini.mrs ] \
-	&& [ -s /etc/nikki/run/ruleset/hagezi-tif-mini.mrs ]; then
+	&& [ -s /etc/nikki/run/ruleset/hagezi-pro-mini.mrs ]; then
 	uci set nikki.mixin.mixin_file_content='1'
-	echo "nikki mixin_file_content=1 (HaGeZi PRO/TIF Mini .mrs ready)" >>"$LOGFILE"
+	echo "nikki mixin_file_content=1 (HaGeZi PRO Mini .mrs ready)" >>"$LOGFILE"
 fi
 
 # 定时更新 HaGeZi .mrs（每日 03:30，幂等追加到 root crontab）

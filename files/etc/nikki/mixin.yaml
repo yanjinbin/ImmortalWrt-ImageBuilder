@@ -1,18 +1,12 @@
-# Mixin File: HaGeZi Multi PRO mini + TIF Mini (.mrs built locally from official HaGeZi upstream)
+# Mixin File: HaGeZi Multi PRO mini (.mrs built locally from official HaGeZi upstream)
 rule-providers:
   hagezi-pro-mini:
     type: file
     behavior: domain
     format: mrs
     path: ./ruleset/hagezi-pro-mini.mrs
-  hagezi-tif-mini:
-    type: file
-    behavior: domain
-    format: mrs
-    path: ./ruleset/hagezi-tif-mini.mrs
 
 nikki-rules:
   - RULE-SET,auto-proxy,🌐 节点选择
   - RULE-SET,auto-direct,DIRECT
   - RULE-SET,hagezi-pro-mini,广告过滤
-  - RULE-SET,hagezi-tif-mini,广告过滤
