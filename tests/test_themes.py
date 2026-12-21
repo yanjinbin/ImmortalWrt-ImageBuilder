@@ -81,8 +81,8 @@ class BuiltinThemeTest(unittest.TestCase):
         self.assertIn("fetch_release yanjinbin/luci-theme-flclash", self.workflow)
         self.assertIn("'^luci-theme-flclash-.*\\.apk$' apk theme-flclash.pkg", self.workflow)
         self.assertIn("'^luci-app-flclash-.*\\.apk$' apk theme-flclash-app.pkg", self.workflow)
-        self.assertIn("8e83e09042a85418d94db3789a3299edf0e2b29286d41a7f3c448abe676aaf54", self.workflow)
-        self.assertIn("4821ec6ec4638535b22474650c3d640b3bf8868758b03b1a09d2b8458f079c2f", self.workflow)
+        self.assertIn("e0837b94b489bcc5b8b2b7e0d43b793a7a7bcd51de2c64d5122ee929d65a3ac0", self.workflow)
+        self.assertIn("a2e767a245e5efa206d0afcdb1af98a42bdf8c8025d41fdfdb3a98c1140dcc4c", self.workflow)
         self.assertIn("grep -q '^luci-theme-flclash - '", self.workflow)
         self.assertIn("grep -q '^luci-app-flclash - '", self.workflow)
 

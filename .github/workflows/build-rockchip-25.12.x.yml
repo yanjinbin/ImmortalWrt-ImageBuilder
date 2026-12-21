@@ -108,15 +108,33 @@ on:
           - "riscv64"
           - "386"
       rootfs_partsize:
-        description: '选择软件包空间大小'
+        description: '选择软件包空间大小 (含 Docker/Neko Master 推荐 >= 2G)'
         required: true
         type: choice
-        default: '1G'
+        default: '2G'
         options:
           - '1G'
           - '2G'
           - '3G'
           - '4G'
+      include_docker:
+        description: '是否集成 Docker + docker-compose + Neko Master (:3000/zh)'
+        required: true
+        type: choice
+        default: 'yes'
+        options:
+          - 'yes'
+          - 'no'
+      sqm_download_mbps:
+        description: '宽带标称下行带宽 (Mbps, 自动按 90% 换算 SQM CAKE kbps; 填 0 关闭 SQM; R5C 500M 实测余量可填 566)'
+        required: true
+        default: 500
+        type: number
+      sqm_upload_mbps:
+        description: '宽带标称上行带宽 (Mbps, 自动按 90% 换算 SQM CAKE kbps; 填 0 关闭 SQM; R5C 60M 实测余量可填 64)'
+        required: true
+        default: 60
+        type: number
       enable_pppoe:
         description: "是否启用 PPPoE 模式（账号密码可留空，刷机后填写）?"
         required: true
@@ -164,8 +182,8 @@ env:
   NIKKI_VERSION: prebuilt-aarch64-25.12-4b8b630
   THEME_CARBON_VERSION: v1.2.2
   THEME_VANTAGE_VERSION: v1.0.19
-  THEME_FLCLASH_VERSION: v0.5.1
-  INCLUDE_DOCKER: "no"
+  THEME_FLCLASH_VERSION: v0.5.3
+  RTP2HTTPD_VERSION: v3.17.2
   DEFAULT_THEME: vantage
   INCLUDE_GEOX: "yes"
 
@@ -297,6 +315,25 @@ jobs:
             fi
           fi
 
+      - name: Validate SQM Inputs
+        run: |
+          set -euo pipefail
+          dl="${{ inputs.sqm_download_mbps }}"
+          ul="${{ inputs.sqm_upload_mbps }}"
+          for val in "$dl" "$ul"; do
+            case "$val" in
+              ''|*[!0-9]*)
+                echo "错误: SQM 带宽必须为非负整数 (0-10000 Mbps), 当前: '$val'" >&2
+                exit 1
+                ;;
+            esac
+            if [ "$val" -gt 10000 ]; then
+              echo "错误: SQM 带宽超过上限 10000 Mbps: $val" >&2
+              exit 1
+            fi
+          done
+          echo "✅ SQM 带宽校验通过: 下行 ${dl} Mbps (整形 $((dl * 900)) kbps), 上行 ${ul} Mbps (整形 $((ul * 900)) kbps)"
+
       - name: 下载 fork 插件预编译 release (latest 或指定版本)
         run: |
           set -euo pipefail
@@ -387,8 +424,8 @@ jobs:
               vantage-i18n:v1.0.19)   echo 3b7042c3fee7ffe79e07e726e44bd4e2f48b199918f35666263436049f947578 ;;
               vantage-app:v1.0.19)    echo 76b6353683bce164e7893e6bc6be8a1fd91f5a683e8c3148ecb37cf87273570b ;;
               vantage-app-i18n:v1.0.19) echo cb6de0ae0ca3e863056f8b3c80f841dbf1cd257d3098be7f5d1846228b301668 ;;
-              flclash:v0.5.1)           echo 8e83e09042a85418d94db3789a3299edf0e2b29286d41a7f3c448abe676aaf54 ;;
-              flclash-app:v0.5.1)       echo 4821ec6ec4638535b22474650c3d640b3bf8868758b03b1a09d2b8458f079c2f ;;
+              flclash:v0.5.3)           echo e0837b94b489bcc5b8b2b7e0d43b793a7a7bcd51de2c64d5122ee929d65a3ac0 ;;
+              flclash-app:v0.5.3)       echo a2e767a245e5efa206d0afcdb1af98a42bdf8c8025d41fdfdb3a98c1140dcc4c ;;
               *)                      echo "" ;;
             esac
           }
@@ -482,6 +519,40 @@ jobs:
           echo "✅ 已导入 Bandix Plus 官方 APK:"
           ls -lah "$DEST"
 
+      - name: 下载 rtp2httpd 官方 APK (stackia)
+        run: |
+          set -euo pipefail
+
+          DEST="${{ github.workspace }}/fork-packages/rtp2httpd"
+          mkdir -p "$DEST"
+
+          download_apk() {
+            local url="$1"
+            local output="$2"
+            local sha256="$3"
+
+            echo "下载: $url"
+            curl -fL --retry 3 --retry-all-errors --connect-timeout 20 -o "$output" "$url"
+            printf '%s  %s\n' "$sha256" "$output" | sha256sum -c -
+          }
+
+          BASE="https://github.com/stackia/rtp2httpd/releases/download/${{ env.RTP2HTTPD_VERSION }}"
+          download_apk \
+            "${BASE}/rtp2httpd-3.17.2-r1_aarch64_generic.apk" \
+            "$DEST/rtp2httpd-3.17.2-r1.apk" \
+            "f1cb5df73f64b35770a302f448d738e4b185db013c9985c6e45d204068ec6292"
+          download_apk \
+            "${BASE}/luci-app-rtp2httpd-3.17.2-r1.apk" \
+            "$DEST/luci-app-rtp2httpd-3.17.2-r1.apk" \
+            "8ae1d9aabe35e32f84cbb88527080a8fcc6f956a27827097c8709b5e26c85387"
+          download_apk \
+            "${BASE}/luci-i18n-rtp2httpd-zh-cn-3.17.2.apk" \
+            "$DEST/luci-i18n-rtp2httpd-zh-cn-3.17.2.apk" \
+            "148467ff0b9d72a3d6045816293a85db286c5f3e417743c57e5a21bd38359558"
+
+          echo "✅ 已导入 rtp2httpd 官方 APK:"
+          ls -lah "$DEST"
+
       - name: 下载 mihomo 预编译二进制 (MetaCubeX releases, 不自行编译)
         run: |
           set -euo pipefail
@@ -506,11 +577,21 @@ jobs:
           file "${{ github.workspace }}/files/usr/libexec/mihomo"
           ls -lah "${{ github.workspace }}/files/usr/libexec/mihomo"
 
+          # 使用同版本宿主架构 (amd64) mihomo 预编译 HaGeZi .mrs 规则集，首启即可加载 /etc/nikki/mixin.yaml
+          HOST_URL="https://github.com/MetaCubeX/mihomo/releases/download/v${VERSION}/mihomo-linux-amd64-compatible-v${VERSION}.gz"
+          echo "下载宿主 mihomo 用于编译 HaGeZi .mrs: $HOST_URL"
+          curl -fL --retry 3 -o /tmp/mihomo-host.gz "$HOST_URL"
+          gzip -dc /tmp/mihomo-host.gz > /tmp/mihomo-host
+          chmod 0755 /tmp/mihomo-host
+          bash "${{ github.workspace }}/shell/nikki-hagezi.sh" /tmp/mihomo-host "${{ github.workspace }}/files"
+          rm -f /tmp/mihomo-host /tmp/mihomo-host.gz
+
       - name: Check Docker
         run: |
-          if [[ "${{ env.INCLUDE_DOCKER }}" == "yes" ]]; then
-             echo 'CUSTOM_PACKAGES="$CUSTOM_PACKAGES docker"' >> shell/apk-custom-packages.sh
-             echo "✅ 已为Rockchip平台补充 docker 组件"
+          if [[ "${{ inputs.include_docker }}" == "yes" ]]; then
+             echo "✅ 本次构建将集成 Docker + docker-compose + Neko Master (:3000/zh)"
+          else
+             echo "⚪️ 本次构建不包含 Docker / Neko Master"
           fi
       
 
@@ -527,7 +608,7 @@ jobs:
             echo "NIKKI_SUB_BAKED=no" >> "$GITHUB_ENV"
           fi
           profile="${{ github.event.inputs.profile }}"
-          include_docker="${{ env.INCLUDE_DOCKER }}"
+          include_docker="${{ inputs.include_docker }}"
           enable_pppoe=$(jq -r '.inputs.enable_pppoe // ""' "$GITHUB_EVENT_PATH")
           pppoe_account=$(jq -r '.inputs.pppoe_account // ""' "$GITHUB_EVENT_PATH")
           pppoe_password=$(jq -r '.inputs.pppoe_password // ""' "$GITHUB_EVENT_PATH")
@@ -570,6 +651,8 @@ jobs:
               -e PPPOE_PASSWORD="$pppoe_password" \
               -e ENABLE_IPV6="${{ inputs.enable_ipv6 }}" \
               -e DEFAULT_THEME="${{ env.DEFAULT_THEME }}" \
+              -e SQM_DOWNLOAD_MBPS="${{ inputs.sqm_download_mbps }}" \
+              -e SQM_UPLOAD_MBPS="${{ inputs.sqm_upload_mbps }}" \
               -e NIKKI_SUBSCRIPTION_URL="${NIKKI_SUBSCRIPTION_URL}" \
           immortalwrt/imagebuilder:rockchip-armv8-openwrt-${luci_version} /bin/bash /home/build/immortalwrt/build.sh
         
@@ -591,7 +674,33 @@ jobs:
               || { echo "错误: 固件缺少 luci-theme-flclash (APK 未导入或安装失败)" >&2; exit 1; }
             grep -q '^luci-app-flclash - ' "$manifest" \
               || { echo "错误: 固件缺少 luci-app-flclash (APK 未导入或安装失败)" >&2; exit 1; }
+            grep -q '^rtp2httpd - 3\.17\.2-r1$' "$manifest" \
+              || { echo "错误: 固件缺少 rtp2httpd 3.17.2-r1" >&2; exit 1; }
+            grep -q '^luci-app-rtp2httpd - 99\.3\.17\.2-r1$' "$manifest" \
+              || { echo "错误: 固件缺少 stackia 版 luci-app-rtp2httpd (被 feed 旧版覆盖或未安装)" >&2; exit 1; }
+            grep -q '^luci-i18n-rtp2httpd-zh-cn - 99\.3\.17\.2-r1$' "$manifest" \
+              || { echo "错误: 固件缺少 stackia 版 luci-i18n-rtp2httpd-zh-cn" >&2; exit 1; }
+            grep -q '^tailscale - ' "$manifest" \
+              || { echo "错误: 固件缺少 tailscale" >&2; exit 1; }
+            grep -q '^luci-app-tailscale-community - ' "$manifest" \
+              || { echo "错误: 固件缺少 luci-app-tailscale-community" >&2; exit 1; }
+            grep -q '^sqm-scripts - ' "$manifest" \
+              || { echo "错误: 固件缺少 sqm-scripts" >&2; exit 1; }
+            grep -q '^luci-app-sqm - ' "$manifest" \
+              || { echo "错误: 固件缺少 luci-app-sqm" >&2; exit 1; }
+            grep -q '^luci-app-uugamebooster - ' "$manifest" \
+              || { echo "错误: 固件缺少 luci-app-uugamebooster" >&2; exit 1; }
+            if [ "${{ inputs.include_docker }}" = "yes" ]; then
+              for pkg in dockerd docker docker-compose luci-app-dockerman; do
+                grep -q "^${pkg} - " "$manifest" \
+                  || { echo "错误: 固件缺少 ${pkg}" >&2; exit 1; }
+              done
+            fi
           done
+          for mrs in files/etc/nikki/run/ruleset/hagezi-pro-mini.mrs files/etc/nikki/run/ruleset/hagezi-tif-mini.mrs; do
+            [ -s "$mrs" ] || { echo "错误: 缺少预编译 HaGeZi 规则集 $mrs" >&2; exit 1; }
+          done
+          [ -s custom/sqm-settings ] || { echo "错误: 缺少 custom/sqm-settings" >&2; exit 1; }
           if jq -e '.inputs.enable_pppoe == "yes" and (.inputs.pppoe_account // "") == ""' \
             "$GITHUB_EVENT_PATH" >/dev/null; then
             grep -qx 'enable_pppoe=yes' custom/pppoe-settings
@@ -650,7 +759,14 @@ jobs:
             echo "- 登录用户名: root"
             echo "- 登录密码: 666666"
             echo "- 固件空间: ${{ inputs.rootfs_partsize }}"
-            echo "- Docker: ${{ env.INCLUDE_DOCKER }}"
+            echo "- Docker / Neko Master: ${{ inputs.include_docker }} (预置 docker-compose 与自启服务, 端口 :3000/zh)"
+            SQM_DL_MBPS="${{ inputs.sqm_download_mbps }}"
+            SQM_UL_MBPS="${{ inputs.sqm_upload_mbps }}"
+            if [ "$SQM_DL_MBPS" -gt 0 ] || [ "$SQM_UL_MBPS" -gt 0 ]; then
+              echo "- SQM (CAKE): 已启用, 标称 ${SQM_DL_MBPS}/${SQM_UL_MBPS} Mbps → 90% 整形 $((SQM_DL_MBPS * 900))/$((SQM_UL_MBPS * 900)) kbps"
+            else
+              echo "- SQM (CAKE): 已关闭 (0/0 Mbps)"
+            fi
             echo "- PPPoE: ${{ inputs.enable_pppoe }}"
             if [[ "${{ inputs.enable_pppoe }}" == "yes" ]]; then
               # 凭据只回显账号前 4 位，密码一律不写进 Release 说明
@@ -684,16 +800,23 @@ jobs:
             echo "- 代理: 仅 Nikki；不再预置 Momo / sing-box"
             echo "- 游戏加速: $UU_PACKAGE_NAME (lmq8267 官方 APK，修复离线安装脚本)，默认关闭；启用时下载网易 UU 二进制"
             if [ "${{ env.INCLUDE_GEOX }}" = "yes" ]; then
-              echo "- 代理数据: 内置 geoip.dat / geosite.dat / country.mmdb / ASN.mmdb (Loyalsoldier latest release, 构建时原生直连下载)"
+              echo "- 代理数据: 内置 geoip.dat / geosite.dat / country.mmdb / ASN.mmdb (Loyalsoldier latest release) + 预编译 HaGeZi PRO/TIF Mini .mrs (每日 03:30 自动更新)"
             else
-              echo "- 代理数据: 未内置 (运行时按需下载)"
+              echo "- 代理数据: 未内置 geox (已预编译 HaGeZi PRO/TIF Mini .mrs)"
             fi
             echo "- 默认主题: ${{ env.DEFAULT_THEME }}"
             echo "- 内置主题: luci-theme-flclash @ $THEME_FLCLASH_TAG / luci-theme-carbon @ $THEME_CARBON_TAG / luci-theme-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包) / luci-theme-openwrt & bootstrap (imm 内置)"
-            echo "- FlClash 面板: luci-app-flclash @ $THEME_FLCLASH_TAG (Bento 实时网络面板 + UU/Nikki/rtp2httpd 快捷入口)"
+            echo "- FlClash 面板: luci-app-flclash @ $THEME_FLCLASH_TAG (已预置 overview 布局与卡片顺序)"
+            echo "- 探针监控: admin/probe (默认隐藏顶部栏, 可在页面内切换)"
             echo "- Vantage 面板: luci-app-vantage @ $THEME_VANTAGE_TAG (+ 中文语言包)，登录后首页为实时网络面板"
             # 版本号一律从固件 manifest 读，不手写，避免与固件内容不一致。
             manifest_for() { awk -v p="$1" '$1 == p { print $3; exit }' "${manifests[@]}"; }
+            echo "- IPTV 转发: rtp2httpd $(manifest_for rtp2httpd) + luci-app-rtp2httpd $(manifest_for luci-app-rtp2httpd) (内置 combined.m3u 与默认监听配置)"
+            echo "- 组网 VPN: tailscale $(manifest_for tailscale) + luci-app-tailscale-community $(manifest_for luci-app-tailscale-community)"
+            echo "- 队列整形: sqm-scripts $(manifest_for sqm-scripts) + luci-app-sqm $(manifest_for luci-app-sqm) (CAKE + layer_cake.qos)"
+            if [ "${{ inputs.include_docker }}" = "yes" ]; then
+              echo "- 容器与面板: dockerd $(manifest_for dockerd) + docker-compose $(manifest_for docker-compose) + Neko Master (:3000/zh 首启联网自动拉取)"
+            fi
             echo "- 流量监控: luci-app-bandix-plus $(manifest_for luci-app-bandix-plus) (多接口流量监控, timsaya 官方 APK)"
             echo "- 扩容: luci-app-partexp $(manifest_for luci-app-partexp)"
             echo "- 统计: luci-app-statistics $(manifest_for luci-app-statistics) (CPU/内存/负载/接口流量/磁盘/CPU+GPU温度)"

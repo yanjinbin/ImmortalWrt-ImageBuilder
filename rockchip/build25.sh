@@ -118,6 +118,27 @@ cat << EOF > /home/build/immortalwrt/files/etc/config/ipv6-settings
 enable_ipv6=${ENABLE_IPV6:-no}
 EOF
 
+# 创建 SQM 带宽预设文件，供首启脚本 99-sqm.sh 按标称带宽的 90% 生成 CAKE 配置
+SQM_DOWNLOAD_MBPS="${SQM_DOWNLOAD_MBPS:-500}"
+SQM_UPLOAD_MBPS="${SQM_UPLOAD_MBPS:-60}"
+for val in "$SQM_DOWNLOAD_MBPS" "$SQM_UPLOAD_MBPS"; do
+    case "$val" in
+        ''|*[!0-9]*)
+            echo "错误: SQM 带宽必须为非负整数 (0-10000), 当前: $val"
+            exit 1
+            ;;
+    esac
+    if (( val > 10000 )); then
+        echo "错误: SQM 带宽不能超过 10000 Mbps, 当前: $val"
+        exit 1
+    fi
+done
+cat << EOF > /home/build/immortalwrt/files/etc/config/sqm-settings
+sqm_download_mbps=${SQM_DOWNLOAD_MBPS}
+sqm_upload_mbps=${SQM_UPLOAD_MBPS}
+EOF
+echo "SQM 标称带宽预设为 ${SQM_DOWNLOAD_MBPS}/${SQM_UPLOAD_MBPS} Mbps (90% 整形: $((SQM_DOWNLOAD_MBPS * 900))/$((SQM_UPLOAD_MBPS * 900)) kbps)"
+
 if [ -z "$CUSTOM_PACKAGES" ]; then
   echo "⚪️ 未选择 任何第三方软件包"
 else
@@ -142,11 +163,14 @@ rm -f /home/build/immortalwrt/packages/nikki-*.apk \
       /home/build/immortalwrt/packages/luci-app-nikki-*.apk \
       /home/build/immortalwrt/packages/luci-i18n-nikki-*.apk
 
-# 使用工作流校验的 UU 和 Bandix Plus 官方包，避免第三方仓库中的同名包覆盖。
+# 使用工作流校验的 UU、Bandix Plus 和 rtp2httpd 官方包，避免第三方仓库中的同名包覆盖。
 rm -f /home/build/immortalwrt/packages/luci-app-uugamebooster-*.apk \
       /home/build/immortalwrt/packages/bandix-plus-*.apk \
       /home/build/immortalwrt/packages/luci-app-bandix-plus-*.apk \
-      /home/build/immortalwrt/packages/luci-i18n-bandix-plus-*.apk
+      /home/build/immortalwrt/packages/luci-i18n-bandix-plus-*.apk \
+      /home/build/immortalwrt/packages/rtp2httpd-*.apk \
+      /home/build/immortalwrt/packages/luci-app-rtp2httpd-*.apk \
+      /home/build/immortalwrt/packages/luci-i18n-rtp2httpd-*.apk
 
 # 导入 GitHub Actions 准备的 APK（SDK 编译的 fork 插件和已校验的官方包）
 if [ -d /home/build/immortalwrt/fork-packages ]; then
@@ -165,6 +189,21 @@ python3 shell/repair-uugamebooster.py \
     /home/build/immortalwrt/packages/luci-app-uugamebooster-1.1-r1.apk \
     /home/build/immortalwrt/packages/luci-app-uugamebooster-1.1-r2.apk || exit 1
 rm -f /home/build/immortalwrt/packages/luci-app-uugamebooster-1.1-r1.apk
+
+# stackia/rtp2httpd 的 LuCI APK 版本为 3.17.2，低于官方 luci feed 的 26.298.* 快照号，
+# 重打包为 99.3.17.2-r1 让 apk 稳定选中 stackia 完整版 (含外部 M3U 与高级网卡配置)。
+for rtp_pkg in \
+    /home/build/immortalwrt/packages/luci-app-rtp2httpd-3.17.2-r1.apk \
+    /home/build/immortalwrt/packages/luci-i18n-rtp2httpd-zh-cn-3.17.2.apk; do
+    if [ -f "$rtp_pkg" ]; then
+        python3 shell/repin-apk-version.py \
+            /home/build/immortalwrt/staging_dir/host/bin/apk \
+            "$rtp_pkg" \
+            "99.3.17.2-r1" \
+            /home/build/immortalwrt/packages || exit 1
+        rm -f "$rtp_pkg"
+    fi
+done
 
 # ============= 内置 geox 数据集 (geoip/geosite/mmdb, 给 nikki/mihomo 首次启动免下载) =============
 # 取 Loyalsoldier 的 latest release, 详见 shell/nikki-geox.sh。
@@ -194,10 +233,10 @@ PACKAGES="$PACKAGES luci-i18n-diskman-zh-cn"
 PACKAGES="$PACKAGES luci-i18n-package-manager-zh-cn"
 PACKAGES="$PACKAGES luci-i18n-firewall-zh-cn"
 PACKAGES="$PACKAGES luci-i18n-ttyd-zh-cn"
-# 判断是否需要编译 Docker 插件
+# 判断是否需要编译 Docker 插件 (用于 Neko Master 等容器服务)
 if [ "$INCLUDE_DOCKER" = "yes" ]; then
-    PACKAGES="$PACKAGES luci-i18n-dockerman-zh-cn"
-    echo "Adding package: luci-i18n-dockerman-zh-cn"
+    PACKAGES="$PACKAGES dockerd docker docker-compose luci-app-dockerman luci-i18n-dockerman-zh-cn"
+    echo "Adding Docker packages: dockerd docker docker-compose luci-app-dockerman luci-i18n-dockerman-zh-cn"
 fi
 # 文件管理器
 PACKAGES="$PACKAGES luci-i18n-filemanager-zh-cn"
@@ -227,6 +266,10 @@ PACKAGES="$PACKAGES sqm-scripts luci-app-sqm luci-i18n-sqm-zh-cn"
 PACKAGES="$PACKAGES tc-full kmod-sched-core kmod-sched-cake kmod-ifb"
 # ============= 流量监控 (Bandix Plus 官方 APK, 支持多接口流量监控) =============
 PACKAGES="$PACKAGES bandix-plus luci-app-bandix-plus luci-i18n-bandix-plus-zh-cn"
+# ============= IPTV 转发 (rtp2httpd stackia 官方 APK, 内置 combined.m3u) =============
+PACKAGES="$PACKAGES rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn"
+# ============= Tailscale 组网 (ImmortalWrt 官方源) =============
+PACKAGES="$PACKAGES tailscale luci-app-tailscale-community luci-i18n-tailscale-community-zh-cn"
 # ======== shell/custom-packages.sh =======
 # 合并imm仓库以外的第三方插件
 PACKAGES="$PACKAGES $CUSTOM_PACKAGES"

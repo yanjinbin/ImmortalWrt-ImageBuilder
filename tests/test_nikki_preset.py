@@ -50,7 +50,9 @@ class NikkiPresetTest(unittest.TestCase):
             'uci set "nikki.${section}.url=$SUB_URL"',
             'uci set "nikki.${section}.prefer=remote"',
             "uci set nikki.config.enabled='1'",
-            "uci set nikki.config.start_delay='30'",
+            "uci set nikki.config.start_delay='5'",
+            "uci set nikki.procd.rlimit_nofile_soft='65536'",
+            "uci set nikki.procd.rlimit_nofile_hard='65536'",
             "/etc/init.d/nikki enable",
         ):
             self.assertIn(fragment, script)

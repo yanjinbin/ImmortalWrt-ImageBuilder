@@ -33,7 +33,7 @@ fi
 
 uci set nikki.config.enabled='1'
 # 首启留给 PPPoE 拨号的时间, 避免订阅拉取失败导致服务没起来 (失败了也不影响直连)
-uci set nikki.config.start_delay='30'
+uci set nikki.config.start_delay='5'
 
 # 没有预置订阅但设备上已有订阅段时, 选中第一个, 避免「服务起来了但没配置」
 if [ -z "$(uci -q get nikki.config.profile)" ]; then
@@ -55,6 +55,29 @@ if [ -f /etc/nikki/ui/index.html ]; then
 fi
 # 后续手动更新面板时拉取 fork 的 release, 与固件内置的是同一套构建。
 uci set nikki.mixin.ui_url='https://github.com/yanjinbin/zashboard/releases/latest/download/dist-cdn-fonts.zip'
+
+# 对齐 R5C：放宽文件描述符上限、默认 API 密钥（仅为空时设置，不覆盖已有密码）
+uci -q get nikki.procd >/dev/null || uci set nikki.procd=procd
+uci set nikki.procd.rlimit_nofile_soft='65536'
+uci set nikki.procd.rlimit_nofile_hard='65536'
+uci -q get nikki.mixin.api_secret >/dev/null 2>&1 || uci set nikki.mixin.api_secret='666666'
+
+# 仅当内置 mixin.yaml 与预编译 HaGeZi .mrs 都就位时启用 mixin 文件，避免 mihomo 校验失败
+if [ -s /etc/nikki/mixin.yaml ] \
+	&& [ -s /etc/nikki/run/ruleset/hagezi-pro-mini.mrs ] \
+	&& [ -s /etc/nikki/run/ruleset/hagezi-tif-mini.mrs ]; then
+	uci set nikki.mixin.mixin_file_content='1'
+	echo "nikki mixin_file_content=1 (HaGeZi PRO/TIF Mini .mrs ready)" >>"$LOGFILE"
+fi
+
+# 定时更新 HaGeZi .mrs（每日 03:30，幂等追加到 root crontab）
+if [ -x /etc/nikki/scripts/update-hagezi-mrs.sh ]; then
+	mkdir -p /etc/crontabs
+	touch /etc/crontabs/root
+	if ! grep -q '/etc/nikki/scripts/update-hagezi-mrs.sh' /etc/crontabs/root; then
+		echo '30 3 * * * /etc/nikki/scripts/update-hagezi-mrs.sh' >> /etc/crontabs/root
+	fi
+fi
 
 uci commit nikki
 /etc/init.d/nikki enable >/dev/null 2>&1

@@ -13,7 +13,7 @@ uci -q get probe.global.url >/dev/null 2>&1 || uci set probe.global.url='https:/
 uci -q get probe.global.open_mode >/dev/null 2>&1 || uci set probe.global.open_mode='embed'
 uci -q get probe.global.strict_sandbox >/dev/null 2>&1 || uci set probe.global.strict_sandbox='0'
 uci -q get probe.global.height >/dev/null 2>&1 || uci set probe.global.height='calc(100vh - 150px)'
-uci -q get probe.global.hide_bar >/dev/null 2>&1 || uci set probe.global.hide_bar='0'
+uci -q get probe.global.hide_bar >/dev/null 2>&1 || uci set probe.global.hide_bar='1'
 uci commit probe
 
 rm -f /tmp/luci-indexcache*

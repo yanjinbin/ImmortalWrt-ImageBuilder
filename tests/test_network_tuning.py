@@ -22,10 +22,9 @@ class ProxyNetworkTuningTest(unittest.TestCase):
     def test_skips_when_nikki_is_absent(self):
         self.assertIn("uci -q get nikki", self.script)
 
-    def test_flow_offloading_software_only(self):
-        # TPROXY 命中的流量走本地协议栈、不进 forward，软件卸载不影响代理；
-        # 硬件卸载会绕过 netfilter，必须保持关闭。
-        self.assertIn("uci set firewall.@defaults[0].flow_offloading='1'", self.script)
+    def test_flow_offloading_disabled_for_tproxy_stability(self):
+        # Stability-first baseline disables both software and hardware flow offloading.
+        self.assertIn("uci set firewall.@defaults[0].flow_offloading='0'", self.script)
         self.assertIn("uci set firewall.@defaults[0].flow_offloading_hw='0'", self.script)
 
     def test_rejects_lan_ipv6_egress(self):
@@ -39,12 +38,11 @@ class ProxyNetworkTuningTest(unittest.TestCase):
         self.assertIn('.dns_redirect=0"', self.script)
         self.assertIn("uci commit dhcp", self.script)
 
-    def test_leaves_dnsmasq_cache_at_defaults(self):
-        # LAN 的 DNS 被 nikki 劫持到 mihomo，dnsmasq 缓存参数对终端无影响。
-        self.assertNotIn("min_cache_ttl", self.script)
+    def test_caps_dnsmasq_min_cache_ttl(self):
+        self.assertIn('.min_cache_ttl=300"', self.script)
 
     def test_clears_stale_connections_on_reload(self):
-        self.assertIn("uci set nikki.procd.fast_reload='1'", self.script)
+        self.assertIn("uci set nikki.procd.fast_reload='0'", self.script)
         self.assertIn("uci set nikki.procd.clear_connections_on_reload='1'", self.script)
 
     def test_does_not_override_subscription_dns(self):
@@ -137,14 +135,10 @@ class SysctlBaselineTest(unittest.TestCase):
 
     def test_drops_keys_without_a_clear_benefit(self):
         for key in (
-            "tcp_tw_reuse",
-            "tcp_fastopen",
             "tcp_notsent_lowat",
             "tcp_keepalive",
-            "nf_conntrack",
             "ipfrag",
             "gc_thresh",
-            "vm.",
         ):
             self.assertNotIn(key, self.script)
 

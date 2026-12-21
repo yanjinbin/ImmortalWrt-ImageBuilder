@@ -58,7 +58,7 @@ done
 
 # --- 4) nikki 重载与 TUN 行为 ---
 if uci -q get "nikki.procd" >/dev/null 2>&1; then
-	uci set nikki.procd.fast_reload='1'
+	uci set nikki.procd.fast_reload='0'
 	uci set nikki.procd.clear_connections_on_reload='1'
 fi
 # 已使用 TPROXY (redir/tproxy) 接管，关闭冗余 TUN 网卡
@@ -118,6 +118,6 @@ uci commit nikki 2>/dev/null
 
 [ -x /sbin/fw4 ] && fw4 reload >/dev/null 2>&1
 
-echo "Applied system network baseline: flow_offloading=0/hw=0, lan_pure_ipv4, reject_lan_ipv6, ipv6_proxy=0, ipv6_dns_hijack=1, dns_redirect=0, min_cache_ttl=300, fast_reload=1, tun_enabled=0" >>"$LOGFILE"
+echo "Applied system network baseline: flow_offloading=0/hw=0, lan_pure_ipv4, reject_lan_ipv6, ipv6_proxy=0, ipv6_dns_hijack=1, dns_redirect=0, min_cache_ttl=300, fast_reload=0, tun_enabled=0" >>"$LOGFILE"
 
 exit 0
