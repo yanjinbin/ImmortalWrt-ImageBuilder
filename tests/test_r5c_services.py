@@ -323,48 +323,60 @@ class Rtp2httpdAndNikkiBehaviourTest(unittest.TestCase):
                 "depends": {"acl": ["luci-app-flclash"]},
             },
         }
-        for home, expected_order in (("flclash", 0), ("vantage", 2)):
-            with tempfile.TemporaryDirectory() as tmp:
-                root = Path(tmp)
-                dash = root / "www/luci-static/resources/view/flclash/dashboard.js"
-                dash.parent.mkdir(parents=True)
-                dash.write_text("// stub\n")
-                menu_path = root / "usr/share/luci/menu.d/luci-app-flclash.json"
-                menu_path.parent.mkdir(parents=True)
-                menu_path.write_text(json.dumps(sample_menu, indent="\t", ensure_ascii=False) + "\n")
-                cfg = root / "etc/config/flclash"
-                cfg.parent.mkdir(parents=True)
-                fake_uci = root / "uci"
-                fake_uci.write_text(
-                    "#!/bin/sh\n"
-                    '[ "$1" = "-q" ] && shift\n'
-                    'case "$1" in\n'
-                    '  get)\n'
-                    '    case "$2" in\n'
-                    f'      flclash.global.default_home) echo "{home}" ;;\n'
-                    '      flclash.global) echo "flclash" ;;\n'
-                    '      *) exit 1 ;;\n'
-                    '    esac ;;\n'
-                    '  *) exit 0 ;;\n'
-                    'esac\n'
-                )
-                fake_uci.chmod(0o755)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dash = root / "www/luci-static/resources/view/flclash/dashboard.js"
+            dash.parent.mkdir(parents=True)
+            dash.write_text("// stub\n")
+            menu_path = root / "usr/share/luci/menu.d/luci-app-flclash.json"
+            menu_path.parent.mkdir(parents=True)
+            menu_path.write_text(json.dumps(sample_menu, indent="\t", ensure_ascii=False) + "\n")
+            cfg = root / "etc/config/flclash"
+            cfg.parent.mkdir(parents=True)
+            state_file = root / "home.state"
+            # Simulate luci-app-flclash package shipping default_home='vantage'.
+            state_file.write_text("vantage\n")
+            uci_log = root / "uci.log"
+            fake_uci = root / "uci"
+            fake_uci.write_text(
+                "#!/bin/sh\n"
+                '[ "$1" = "-q" ] && shift\n'
+                'case "$1" in\n'
+                '  get)\n'
+                '    case "$2" in\n'
+                f'      flclash.global.default_home) cat "{state_file}" ;;\n'
+                '      flclash.global) echo "flclash" ;;\n'
+                '      flclash.global.poll_interval) echo "3" ;;\n'
+                '      *) exit 1 ;;\n'
+                '    esac ;;\n'
+                '  set)\n'
+                f'    echo "$*" >> "{uci_log}"\n'
+                '    case "$2" in\n'
+                f'      flclash.global.default_home=*) echo "${{2#*=}}" > "{state_file}" ;;\n'
+                '    esac ;;\n'
+                f'  *) echo "$*" >> "{uci_log}" ;;\n'
+                'esac\n'
+            )
+            fake_uci.chmod(0o755)
 
-                src = (
-                    script.read_text(encoding="utf-8")
-                    .replace("/www/luci-static/resources/view/flclash/dashboard.js", str(dash))
-                    .replace("/etc/config/flclash", str(cfg))
-                    .replace("/usr/share/luci/menu.d/luci-app-flclash.json", str(menu_path))
-                    .replace("/tmp/luci-indexcache*", str(root / "luci-indexcache*"))
-                )
-                runner = root / "run.sh"
-                runner.write_text(src)
-                env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}"}
-                subprocess.run(["sh", str(runner)], env=env, check=True)
+            src = (
+                script.read_text(encoding="utf-8")
+                .replace("/www/luci-static/resources/view/flclash/dashboard.js", str(dash))
+                .replace("/etc/config/flclash", str(cfg))
+                .replace("/usr/share/luci/menu.d/luci-app-flclash.json", str(menu_path))
+                .replace("/tmp/luci-indexcache*", str(root / "luci-indexcache*"))
+            )
+            runner = root / "run.sh"
+            runner.write_text(src)
+            env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}"}
+            subprocess.run(["sh", str(runner)], env=env, check=True)
 
-                updated = json.loads(menu_path.read_text(encoding="utf-8"))
-                self.assertEqual(updated["admin/flclash"]["order"], expected_order)
-                self.assertEqual(updated["admin/system/flclash"]["order"], 35)
+            uci_lines = uci_log.read_text().splitlines()
+            self.assertIn("set flclash.global.default_home=flclash", uci_lines)
+            self.assertIn("set flclash.global.poll_interval=1", uci_lines)
+            updated = json.loads(menu_path.read_text(encoding="utf-8"))
+            self.assertEqual(updated["admin/flclash"]["order"], 0)
+            self.assertEqual(updated["admin/system/flclash"]["order"], 35)
 
     def test_sidebar_icons_patch_vantage_and_flclash_idempotently(self):
         script = ROOT / "files/etc/uci-defaults/98-luci-sidebar-icons.sh"

@@ -11,9 +11,11 @@ if ! uci -q get flclash.global >/dev/null 2>&1; then
 	uci set flclash.global='flclash'
 fi
 
-uci -q get flclash.global.default_home >/dev/null 2>&1 || uci set flclash.global.default_home='flclash'
+# Override luci-app-flclash package defaults (vantage / 3s) on first boot so login
+# lands directly on /cgi-bin/luci/admin/flclash.
+uci set flclash.global.default_home='flclash'
 uci -q get flclash.global.preset >/dev/null 2>&1 || uci set flclash.global.preset='overview'
-uci -q get flclash.global.poll_interval >/dev/null 2>&1 || uci set flclash.global.poll_interval='1'
+uci set flclash.global.poll_interval='1'
 uci -q get flclash.global.show_services >/dev/null 2>&1 || uci set flclash.global.show_services='1'
 
 if ! uci -q get flclash.global.card_order >/dev/null 2>&1; then
