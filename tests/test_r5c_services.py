@@ -65,21 +65,12 @@ class R5CServicesIntegrationTest(unittest.TestCase):
         self.assertIn("fw_mode='nftables'", src)
         self.assertIn("/etc/init.d/tailscale enable", src)
 
-    def test_nikki_hagezi_assets_and_build_hook(self):
-        mixin = ROOT / "files/etc/nikki/mixin.yaml"
-        updater = ROOT / "files/etc/nikki/scripts/update-hagezi-mrs.sh"
-        builder = ROOT / "shell/nikki-hagezi.sh"
-        self.assertTrue(mixin.is_file())
-        self.assertTrue(os.access(updater, os.X_OK))
-        self.assertTrue(os.access(builder, os.X_OK))
-        mixin_text = mixin.read_text(encoding="utf-8")
-        self.assertIn("hagezi-pro-mini.mrs", mixin_text)
-        self.assertNotIn("hagezi-tif-mini", mixin_text)
-        self.assertNotIn("hagezi-tif-mini", updater.read_text(encoding="utf-8"))
-        self.assertNotIn("hagezi-tif-mini", builder.read_text(encoding="utf-8"))
-        self.assertIn("shell/nikki-hagezi.sh", self.workflow)
-        self.assertIn("files/etc/nikki/run/ruleset/hagezi-pro-mini.mrs", self.workflow)
-        self.assertNotIn("hagezi-tif-mini", self.workflow)
+    def test_nikki_hagezi_mixin_removed(self):
+        self.assertFalse((ROOT / "files/etc/nikki/mixin.yaml").exists())
+        self.assertFalse((ROOT / "files/etc/nikki/scripts/update-hagezi-mrs.sh").exists())
+        self.assertFalse((ROOT / "shell/nikki-hagezi.sh").exists())
+        self.assertNotIn("shell/nikki-hagezi.sh", self.workflow)
+        self.assertNotIn("hagezi-pro-mini.mrs", self.workflow)
 
     def test_docker_and_neko_master_files(self):
         self.assertIn("include_docker:", self.workflow)
@@ -267,7 +258,7 @@ class Rtp2httpdAndNikkiBehaviourTest(unittest.TestCase):
             self.assertIn("set rtp2httpd.@rtp2httpd[0].disabled=0", uci_lines)
             self.assertIn("rtp2httpd enable", init_log.read_text().splitlines())
 
-    def test_nikki_enables_mixin_only_when_mrs_files_exist(self):
+    def test_nikki_disables_mixin_and_cleans_legacy_hagezi_cron(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             init = root / "etc/init.d/nikki"
@@ -275,41 +266,34 @@ class Rtp2httpdAndNikkiBehaviourTest(unittest.TestCase):
             init.write_text("#!/bin/sh\nexit 0\n")
             init.chmod(0o755)
             cron_dir = root / "etc/crontabs"
-            updater = root / "etc/nikki/scripts/update-hagezi-mrs.sh"
-            updater.parent.mkdir(parents=True)
-            updater.write_text("#!/bin/sh\nexit 0\n")
-            updater.chmod(0o755)
-            mixin = root / "etc/nikki/mixin.yaml"
-            mixin.write_text("rule-providers: {}\n")
+            cron_dir.mkdir(parents=True)
+            (cron_dir / "root").write_text(
+                "0 4 * * * /usr/bin/keep-me\n"
+                "30 3 * * * /etc/nikki/scripts/update-hagezi-mrs.sh\n",
+                encoding="utf-8",
+            )
             ruleset = root / "etc/nikki/run/ruleset"
             ruleset.mkdir(parents=True)
+            stale_mrs = ruleset / "hagezi-pro-mini.mrs"
+            stale_mrs.write_bytes(b"MRS1")
 
-            def run_once():
-                src = (ROOT / "files/etc/uci-defaults/98-nikki.sh").read_text(encoding="utf-8")
-                src = (
-                    src.replace("/etc/config/uci-defaults-log.txt", str(root / "log.txt"))
-                    .replace("/etc/nikki-subscription-url", str(root / "etc/nikki-subscription-url"))
-                    .replace("/etc/init.d/nikki", str(init))
-                    .replace("/etc/nikki/mixin.yaml", str(mixin))
-                    .replace("/etc/nikki/run/ruleset", str(ruleset))
-                    .replace("/etc/nikki/scripts/update-hagezi-mrs.sh", str(updater))
-                    .replace("/etc/crontabs", str(cron_dir))
-                )
-                runner = root / "run.sh"
-                runner.write_text('uci() { case "$1" in -q) return 0 ;; esac; echo "uci $*"; }\n' + src)
-                return subprocess.check_output(["sh", str(runner)], text=True)
+            src = (ROOT / "files/etc/uci-defaults/98-nikki.sh").read_text(encoding="utf-8")
+            src = (
+                src.replace("/etc/config/uci-defaults-log.txt", str(root / "log.txt"))
+                .replace("/etc/nikki-subscription-url", str(root / "etc/nikki-subscription-url"))
+                .replace("/etc/init.d/nikki", str(init))
+                .replace("/etc/nikki/run/ruleset", str(ruleset))
+                .replace("/etc/crontabs", str(cron_dir))
+            )
+            runner = root / "run.sh"
+            runner.write_text('uci() { case "$1" in -q) return 0 ;; esac; echo "uci $*"; }\n' + src)
+            out = subprocess.check_output(["sh", str(runner)], text=True)
 
-            # Without .mrs files, mixin_file_content must NOT be forced on.
-            out_missing = run_once()
-            self.assertNotIn("nikki.mixin.mixin_file_content=1", out_missing)
-
-            # With hagezi-pro-mini.mrs present, mixin_file_content is enabled and cron is idempotent.
-            (ruleset / "hagezi-pro-mini.mrs").write_bytes(b"MRS1")
-            out_ready = run_once()
-            self.assertIn("uci set nikki.mixin.mixin_file_content=1", out_ready)
-            run_once()
-            cron_lines = (cron_dir / "root").read_text().splitlines()
-            self.assertEqual(len(cron_lines), 1)
+            self.assertIn("uci set nikki.mixin.mixin_file_content=0", out)
+            self.assertNotIn("nikki.mixin.mixin_file_content=1", out)
+            self.assertFalse(stale_mrs.exists())
+            cron_lines = (cron_dir / "root").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(cron_lines, ["0 4 * * * /usr/bin/keep-me"])
 
     def test_flclash_uci_defaults_sets_menu_order_for_default_home(self):
         script = ROOT / "files/etc/uci-defaults/98-flclash.sh"

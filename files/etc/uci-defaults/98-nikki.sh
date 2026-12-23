@@ -62,20 +62,12 @@ uci set nikki.procd.rlimit_nofile_soft='65536'
 uci set nikki.procd.rlimit_nofile_hard='65536'
 uci -q get nikki.mixin.api_secret >/dev/null 2>&1 || uci set nikki.mixin.api_secret='666666'
 
-# 仅当内置 mixin.yaml 与预编译 HaGeZi .mrs 都就位时启用 mixin 文件，避免 mihomo 校验失败
-if [ -s /etc/nikki/mixin.yaml ] \
-	&& [ -s /etc/nikki/run/ruleset/hagezi-pro-mini.mrs ]; then
-	uci set nikki.mixin.mixin_file_content='1'
-	echo "nikki mixin_file_content=1 (HaGeZi PRO Mini .mrs ready)" >>"$LOGFILE"
-fi
-
-# 定时更新 HaGeZi .mrs（每日 03:30，幂等追加到 root crontab）
-if [ -x /etc/nikki/scripts/update-hagezi-mrs.sh ]; then
-	mkdir -p /etc/crontabs
-	touch /etc/crontabs/root
-	if ! grep -q '/etc/nikki/scripts/update-hagezi-mrs.sh' /etc/crontabs/root; then
-		echo '30 3 * * * /etc/nikki/scripts/update-hagezi-mrs.sh' >> /etc/crontabs/root
-	fi
+# 不再通过 mixin.yaml 置顶规则；保留配置升级时主动关闭并清理旧 HaGeZi 定时任务与 .mrs
+uci set nikki.mixin.mixin_file_content='0'
+rm -f /etc/nikki/run/ruleset/hagezi-pro-mini.mrs
+if [ -f /etc/crontabs/root ] && grep -q 'update-hagezi-mrs\.sh' /etc/crontabs/root; then
+	grep -v 'update-hagezi-mrs\.sh' /etc/crontabs/root > /etc/crontabs/root.tmp || true
+	mv -f /etc/crontabs/root.tmp /etc/crontabs/root
 fi
 
 uci commit nikki
