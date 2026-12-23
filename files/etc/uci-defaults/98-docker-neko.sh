@@ -21,6 +21,13 @@ if grep -q '[[:space:]]/mnt/mmcblk1p3[[:space:]]' /proc/mounts 2>/dev/null; then
 	if [ -z "$current_root" ] || [ "$current_root" = "/opt/docker/" ] || [ "$current_root" = "/opt/docker" ]; then
 		uci set "dockerd.globals.data_root=${data_root}"
 	fi
+elif grep -q '[[:space:]]/overlay[[:space:]]' /proc/mounts 2>/dev/null; then
+	# Use the backing filesystem under /overlay instead of /opt/docker on overlayfs
+	# to avoid nested overlayfs mount errors when starting containers.
+	data_root='/overlay/docker/'
+	if [ -z "$current_root" ] || [ "$current_root" = "/opt/docker/" ] || [ "$current_root" = "/opt/docker" ]; then
+		uci set "dockerd.globals.data_root=${data_root}"
+	fi
 else
 	data_root='/opt/docker/'
 	[ -n "$current_root" ] || uci set "dockerd.globals.data_root=${data_root}"

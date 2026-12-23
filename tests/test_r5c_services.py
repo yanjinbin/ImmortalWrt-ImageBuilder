@@ -163,9 +163,12 @@ class SqmBehaviourTest(unittest.TestCase):
             "set sqm.eth1.upload=54000",
             "set sqm.eth1.qdisc=cake",
             "set sqm.eth1.script=layer_cake.qos",
-            "set sqm.eth1.overhead=22",
+            "set sqm.eth1.overhead=26",
             "set sqm.eth1.tcMTU=1534",
-            "set sqm.eth1.iqdisc_opts=diffserv4 dual-dsthost nat",
+            "set sqm.eth1.tcMPU=64",
+            "set sqm.eth1.squash_dscp=1",
+            "set sqm.eth1.squash_ingress=1",
+            "set sqm.eth1.iqdisc_opts=besteffort dual-dsthost nat ingress",
             "set sqm.eth1.eqdisc_opts=diffserv4 dual-srchost nat ack-filter",
             "commit sqm",
         ):
@@ -179,6 +182,8 @@ class SqmBehaviourTest(unittest.TestCase):
         self.assertIn("set sqm.eth1.upload=90000", uci_lines)
         self.assertIn("set sqm.eth1.overhead=18", uci_lines)
         self.assertIn("set sqm.eth1.tcMTU=1514", uci_lines)
+        self.assertIn("set sqm.eth1.tcMPU=64", uci_lines)
+        self.assertIn("set sqm.eth1.iqdisc_opts=besteffort dual-dsthost nat ingress", uci_lines)
         self.assertIn("sqm enable", init_lines)
 
     def test_zero_bandwidth_disables_sqm(self):
@@ -486,6 +491,161 @@ class RepinApkVersionTest(unittest.TestCase):
             produced = Path(result.stdout.strip().splitlines()[-1])
             self.assertEqual(produced.name, "luci-app-rtp2httpd-99.3.17.2-r1.apk")
             self.assertTrue(produced.is_file())
+
+
+class R5CNetTuneBehaviourTest(unittest.TestCase):
+    """Verify r5c-net-tune works without coreutils nproc and balances IRQ/RPS/XPS."""
+
+    def test_init_script_uses_proc_cpuinfo_and_procd_triggers(self):
+        script = ROOT / "files/etc/init.d/r5c-net-tune"
+        self.assertTrue(os.access(script, os.X_OK))
+        src = script.read_text(encoding="utf-8")
+        code_lines = [line for line in src.splitlines() if not line.lstrip().startswith("#")]
+        self.assertNotIn("nproc", "\n".join(code_lines), "BusyBox OpenWrt has no nproc; use /proc/cpuinfo")
+        self.assertIn("USE_PROCD=1", src)
+        self.assertIn('procd_add_raw_trigger "interface.*"', src)
+
+    def test_apply_tune_writes_irq_rps_and_xps(self):
+        src = (ROOT / "files/etc/init.d/r5c-net-tune").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            proc = root / "proc"
+            proc.mkdir()
+            (proc / "cpuinfo").write_text(
+                "\n".join(f"processor\t: {i}" for i in range(4)) + "\n",
+                encoding="utf-8",
+            )
+            irq_map = {
+                "108": "eth0-0",
+                "109": "eth0-1",
+                "124": "eth0-16",
+                "126": "eth0-18",
+                "140": "eth1-0",
+                "141": "eth1-1",
+                "156": "eth1-16",
+                "158": "eth1-18",
+            }
+            (proc / "interrupts").write_text(
+                "\n".join(f" {irq}: 0 0 0 0 ITS-PCI-MSIX 0 Edge {name}" for irq, name in irq_map.items()) + "\n",
+                encoding="utf-8",
+            )
+            for irq in irq_map:
+                d = proc / "irq" / irq
+                d.mkdir(parents=True)
+                (d / "smp_affinity").write_text("f\n", encoding="utf-8")
+
+            sys_net = root / "sys/class/net"
+            for dev in ("eth0", "eth1"):
+                for q in ("rx-0", "rx-1"):
+                    qd = sys_net / dev / "queues" / q
+                    qd.mkdir(parents=True)
+                    (qd / "rps_cpus").write_text("0\n", encoding="utf-8")
+                    (qd / "rps_flow_cnt").write_text("0\n", encoding="utf-8")
+                for q in ("tx-0", "tx-1"):
+                    qd = sys_net / dev / "queues" / q
+                    qd.mkdir(parents=True)
+                    (qd / "xps_cpus").write_text("0\n", encoding="utf-8")
+
+            patched = (
+                src.replace("#!/bin/sh /etc/rc.common", "#!/bin/sh")
+                .replace("/proc/cpuinfo", str(proc / "cpuinfo"))
+                .replace("/proc/interrupts", str(proc / "interrupts"))
+                .replace("/proc/irq/", str(proc / "irq") + "/")
+                .replace("/sys/class/net/", str(sys_net) + "/")
+            )
+            runner = root / "run.sh"
+            runner.write_text(patched + "\nstart_service\n", encoding="utf-8")
+            subprocess.run(["sh", str(runner)], check=True)
+
+            expected_irq = {
+                "140": "2",
+                "141": "4",
+                "156": "4",
+                "158": "1",
+                "108": "8",
+                "109": "1",
+                "124": "8",
+                "126": "2",
+            }
+            for irq, mask in expected_irq.items():
+                self.assertEqual((proc / "irq" / irq / "smp_affinity").read_text().strip(), mask)
+            for dev in ("eth0", "eth1"):
+                for q in ("rx-0", "rx-1"):
+                    self.assertEqual((sys_net / dev / "queues" / q / "rps_cpus").read_text().strip(), "f")
+                    self.assertEqual((sys_net / dev / "queues" / q / "rps_flow_cnt").read_text().strip(), "16384")
+                self.assertEqual((sys_net / dev / "queues" / "tx-0" / "xps_cpus").read_text().strip(), "3")
+                self.assertEqual((sys_net / dev / "queues" / "tx-1" / "xps_cpus").read_text().strip(), "c")
+
+    def test_uci_defaults_agree_on_packet_steering_2_and_16384_flows(self):
+        r5c_defaults = (ROOT / "files/etc/uci-defaults/97-r5c-net-tune.sh").read_text(encoding="utf-8")
+        sysctl_defaults = (ROOT / "files/etc/uci-defaults/97-sysctl-network.sh").read_text(encoding="utf-8")
+        for text in (r5c_defaults, sysctl_defaults):
+            self.assertIn("uci set network.globals.packet_steering='2'", text)
+            self.assertIn("uci set network.globals.steering_flows='16384'", text)
+
+
+class DockerNekoDefaultsTest(unittest.TestCase):
+    """Verify 98-docker-neko.sh avoids nested overlayfs (/opt/docker) when /overlay is mounted."""
+
+    def run_docker_defaults(self, mounts_content, current_root=""):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "etc/config").mkdir(parents=True)
+            (root / "etc/init.d").mkdir(parents=True)
+            for svc in ("dockerd", "neko-master"):
+                p = root / "etc/init.d" / svc
+                p.write_text("#!/bin/sh\nexit 0\n")
+                p.chmod(0o755)
+            mounts = root / "mounts"
+            mounts.write_text(mounts_content, encoding="utf-8")
+            (root / "dockerd").write_text("#!/bin/sh\nexit 0\n")
+            (root / "dockerd").chmod(0o755)
+            uci_log = root / "uci.log"
+            fake_uci = root / "uci"
+            fake_uci.write_text(
+                "#!/bin/sh\n"
+                '[ "$1" = "-q" ] && shift\n'
+                'case "$1" in\n'
+                '  get)\n'
+                '    case "$2" in\n'
+                f'      dockerd.globals.data_root) printf "%s" "{current_root}" ;;\n'
+                '      dockerd.globals) echo "globals" ;;\n'
+                '      *) exit 1 ;;\n'
+                '    esac ;;\n'
+                f'  *) echo "$*" >> "{uci_log}" ;;\n'
+                'esac\n'
+            )
+            fake_uci.chmod(0o755)
+            src = (
+                (ROOT / "files/etc/uci-defaults/98-docker-neko.sh")
+                .read_text(encoding="utf-8")
+                .replace("/etc/config/uci-defaults-log.txt", str(root / "log.txt"))
+                .replace("/etc/config/dockerd", str(root / "etc/config/dockerd"))
+                .replace("/etc/init.d/dockerd", str(root / "etc/init.d/dockerd"))
+                .replace("/etc/init.d/neko-master", str(root / "etc/init.d/neko-master"))
+                .replace("/proc/mounts", str(mounts))
+            )
+            runner = root / "run.sh"
+            runner.write_text(src)
+            env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}"}
+            subprocess.run(["sh", str(runner)], env=env, check=True)
+            return uci_log.read_text(encoding="utf-8").splitlines()
+
+    def test_prefers_overlay_backing_fs_over_opt_docker(self):
+        uci_lines = self.run_docker_defaults(
+            "/dev/loop0 /overlay f2fs rw,relatime 0 0\n"
+            "overlayfs:/overlay / overlay rw,lowerdir=/,upperdir=/overlay/upper 0 0\n",
+            current_root="/opt/docker/",
+        )
+        self.assertIn("set dockerd.globals.data_root=/overlay/docker/", uci_lines)
+
+    def test_prefers_mmcblk1p3_when_mounted(self):
+        uci_lines = self.run_docker_defaults(
+            "/dev/loop0 /overlay f2fs rw,relatime 0 0\n"
+            "/dev/mmcblk1p3 /mnt/mmcblk1p3 ext4 rw,relatime 0 0\n",
+            current_root="/opt/docker/",
+        )
+        self.assertIn("set dockerd.globals.data_root=/mnt/mmcblk1p3/docker/", uci_lines)
 
 
 if __name__ == "__main__":

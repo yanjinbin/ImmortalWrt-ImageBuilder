@@ -37,7 +37,8 @@ wan_dev="$(uci -q get network.wan.device 2>/dev/null || true)"
 
 if [ "$wan_proto" = "pppoe" ]; then
 	sqm_iface="pppoe-wan"
-	sqm_overhead="22"
+	# Ethernet (14) + VLAN (4) + PPPoE (8) = 26 bytes
+	sqm_overhead="26"
 	sqm_tcmtu="1534"
 else
 	sqm_iface="$wan_dev"
@@ -61,11 +62,14 @@ uci set sqm.eth1.etarget='auto'
 uci set sqm.eth1.linklayer='ethernet'
 uci set sqm.eth1.use_mq='0'
 uci set "sqm.eth1.overhead=${sqm_overhead}"
-uci set sqm.eth1.iqdisc_opts='diffserv4 dual-dsthost nat'
+uci set sqm.eth1.squash_dscp='1'
+uci set sqm.eth1.squash_ingress='1'
+# Ingress uses besteffort+ingress so ISP CS1/LE DSCP marks cannot trap downloads in Bulk tin.
+uci set sqm.eth1.iqdisc_opts='besteffort dual-dsthost nat ingress'
 uci set sqm.eth1.eqdisc_opts='diffserv4 dual-srchost nat ack-filter'
 uci set sqm.eth1.linklayer_advanced='1'
 uci set "sqm.eth1.tcMTU=${sqm_tcmtu}"
-uci set sqm.eth1.tcMPU='0'
+uci set sqm.eth1.tcMPU='64'
 
 uci commit sqm
 /etc/init.d/sqm enable >/dev/null 2>&1

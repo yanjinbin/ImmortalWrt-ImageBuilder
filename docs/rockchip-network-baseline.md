@@ -21,7 +21,10 @@
 
 | 文件 | 作用 |
 |---|---|
-| `97-sysctl-network.sh` | sysctl 标记块：收发缓冲 32 MB、`tcp_mtu_probing`、`slow_start_after_idle=0`、backlog/RFS、BBR、`tcp_tw_reuse=1`、`tcp_fastopen=1`、`nf_conntrack_max=131072` + 超时、`vm.swappiness=10`；并删除旧镜像遗留的 `/etc/sysctl.d/11-nf-conntrack.conf`、`12-tcp-bbr.conf`，保证只有一个来源 |
+| `97-sysctl-network.sh` | sysctl 标记块：收发缓冲 32 MB、`tcp_mtu_probing`、`slow_start_after_idle=0`、backlog/RFS（`packet_steering=2`、`steering_flows=16384`）、BBR、`tcp_tw_reuse=1`、`tcp_fastopen=1`、`nf_conntrack_max=131072` + 超时、`vm.swappiness=10`、`bridge-nf-call-ip(6)tables=0`；并删除旧镜像遗留的 `/etc/sysctl.d/11-nf-conntrack.conf`、`12-tcp-bbr.conf`，保证只有一个来源 |
+| `97-r5c-net-tune.sh` / `r5c-net-tune` | 四核 Rockchip 双网口板卡（如 R5C）按 `/proc/cpuinfo` 启用多核 MSI-X IRQ 错开绑定（`eth0`/`eth1` 8 路活跃中断分摊至 4 核）、全核 RPS 与双队列 XPS，并注册 `interface.*` procd 触发器防重连丢失 |
+| `98-docker-neko.sh` | 配置 `dockerd`（`iptables=0` 避开与 fw4/nikki 冲突；无 `mmcblk1p3` 时优先落盘 `/overlay/docker/` 避免 overlayfs 嵌套挂载失败）并启用 Neko Master |
+| `99-sqm.sh` | 按标称带宽 90% 生成 CAKE（`layer_cake.qos`）：下行 `besteffort dual-dsthost nat ingress` + `wash` 避免运营商 CS1 DSCP 导致误落 Bulk，上行 `diffserv4 dual-srchost nat ack-filter`，PPPoE 开销 `26` + `tcMPU=64` |
 | `98-nikki.sh` | 开机启用 nikki + `start_delay=30`；把构建期注入的 `NIKKI_SUBSCRIPTION_URL` 建成 `oralcure` 订阅段并选中 profile（读完即删临时文件，令牌只留 uci）；无注入时只启用服务 |
 | `99-network-tuning.sh` | `flow_offloading=0` / `_hw=0`；LAN 纯 IPv4（`delegate=0`、删 `ip6assign`、`ra/dhcpv6/ndp=disabled`）；`Reject-LAN-IPv6-egress`；`dns_redirect=0`、`min_cache_ttl=300`；`ipv6_proxy=0` + `ipv6_dns_hijack=1`；`fast_reload=0`、`clear_connections_on_reload=1`；nikki 日志清理 `*/30`、5 MB |
 | `files/etc/hotplug.d/iface/99-qdisc` | PPPoE `ifup` 后给 `pppoe-wan` 挂 `fq_codel`（重拨自动重挂） |

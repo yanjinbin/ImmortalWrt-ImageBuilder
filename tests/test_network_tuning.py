@@ -130,6 +130,8 @@ class SysctlBaselineTest(unittest.TestCase):
             "net.ipv4.tcp_mtu_probing=1",
             "net.ipv4.tcp_slow_start_after_idle=0",
             "net.ipv4.tcp_congestion_control=bbr",
+            "net.bridge.bridge-nf-call-iptables=0",
+            "net.bridge.bridge-nf-call-ip6tables=0",
         ):
             self.assertIn(key, self.script)
 

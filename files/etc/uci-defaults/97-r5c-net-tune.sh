@@ -9,7 +9,7 @@ esac
 
 if uci -q get network.globals >/dev/null 2>&1; then
 	uci set network.globals.packet_steering='2'
-	uci set network.globals.steering_flows='32768'
+	uci set network.globals.steering_flows='16384'
 	uci commit network
 fi
 

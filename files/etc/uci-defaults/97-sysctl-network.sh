@@ -52,6 +52,9 @@ net.netfilter.nf_conntrack_udp_timeout=30
 net.netfilter.nf_conntrack_udp_timeout_stream=120
 # 无 swap 设备
 vm.swappiness=10
+# 覆盖 Docker 包自带的 12-br-netfilter-ip.conf, 避免 br-lan 走冗余桥接 netfilter
+net.bridge.bridge-nf-call-iptables=0
+net.bridge.bridge-nf-call-ip6tables=0
 # <<< network baseline <<<
 EOF
 
@@ -75,13 +78,13 @@ else
 	sed -i "/^net.ipv4.tcp_congestion_control=bbr$/d" /etc/sysctl.conf
 fi
 
-# RFS/RPS: 为每个 RX 队列开启流表并把软中断分发到多核 (代理连接落在处理它的核上, 减少跨核抖动)
+# RFS/RPS: 为每个 RX 队列开启流表并把软中断分发到全核 (packet_steering=2 对应全核掩码 f, 避免退化为单核)
 if uci -q get network.globals >/dev/null 2>&1; then
 	uci set network.globals.steering_flows='16384'
-	uci set network.globals.packet_steering='1'
+	uci set network.globals.packet_steering='2'
 	uci commit network
 	[ -x /etc/init.d/packet_steering ] && /etc/init.d/packet_steering reload 2>/dev/null
-	echo "RPS/RFS 已开启 (packet_steering=1, steering_flows=16384)" >>"$LOGFILE"
+	echo "RPS/RFS 已开启 (packet_steering=2, steering_flows=16384)" >>"$LOGFILE"
 fi
 
 sysctl -p /etc/sysctl.conf >/dev/null 2>&1

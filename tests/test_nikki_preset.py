@@ -126,7 +126,7 @@ class GeoxBundleTest(unittest.TestCase):
 class PacketSteeringTest(unittest.TestCase):
     def test_rps_is_enabled_at_first_boot(self):
         source = SYSCTL_DEFAULTS.read_text(encoding="utf-8")
-        self.assertIn("uci set network.globals.packet_steering='1'", source)
+        self.assertIn("uci set network.globals.packet_steering='2'", source)
         self.assertIn("uci set network.globals.steering_flows='16384'", source)
 
 
