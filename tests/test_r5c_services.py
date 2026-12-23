@@ -306,6 +306,132 @@ class Rtp2httpdAndNikkiBehaviourTest(unittest.TestCase):
             cron_lines = (cron_dir / "root").read_text().splitlines()
             self.assertEqual(len(cron_lines), 1)
 
+    def test_flclash_uci_defaults_sets_menu_order_for_default_home(self):
+        script = ROOT / "files/etc/uci-defaults/98-flclash.sh"
+        self.assertTrue(os.access(script, os.X_OK))
+        sample_menu = {
+            "admin/flclash": {
+                "title": "FlClash 面板",
+                "order": 2,
+                "action": {"type": "view", "path": "flclash/dashboard"},
+                "depends": {"acl": ["luci-app-flclash"]},
+            },
+            "admin/system/flclash": {
+                "title": "首页设置",
+                "order": 35,
+                "action": {"type": "view", "path": "flclash/settings"},
+                "depends": {"acl": ["luci-app-flclash"]},
+            },
+        }
+        for home, expected_order in (("flclash", 0), ("vantage", 2)):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                dash = root / "www/luci-static/resources/view/flclash/dashboard.js"
+                dash.parent.mkdir(parents=True)
+                dash.write_text("// stub\n")
+                menu_path = root / "usr/share/luci/menu.d/luci-app-flclash.json"
+                menu_path.parent.mkdir(parents=True)
+                menu_path.write_text(json.dumps(sample_menu, indent="\t", ensure_ascii=False) + "\n")
+                cfg = root / "etc/config/flclash"
+                cfg.parent.mkdir(parents=True)
+                fake_uci = root / "uci"
+                fake_uci.write_text(
+                    "#!/bin/sh\n"
+                    '[ "$1" = "-q" ] && shift\n'
+                    'case "$1" in\n'
+                    '  get)\n'
+                    '    case "$2" in\n'
+                    f'      flclash.global.default_home) echo "{home}" ;;\n'
+                    '      flclash.global) echo "flclash" ;;\n'
+                    '      *) exit 1 ;;\n'
+                    '    esac ;;\n'
+                    '  *) exit 0 ;;\n'
+                    'esac\n'
+                )
+                fake_uci.chmod(0o755)
+
+                src = (
+                    script.read_text(encoding="utf-8")
+                    .replace("/www/luci-static/resources/view/flclash/dashboard.js", str(dash))
+                    .replace("/etc/config/flclash", str(cfg))
+                    .replace("/usr/share/luci/menu.d/luci-app-flclash.json", str(menu_path))
+                    .replace("/tmp/luci-indexcache*", str(root / "luci-indexcache*"))
+                )
+                runner = root / "run.sh"
+                runner.write_text(src)
+                env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}"}
+                subprocess.run(["sh", str(runner)], env=env, check=True)
+
+                updated = json.loads(menu_path.read_text(encoding="utf-8"))
+                self.assertEqual(updated["admin/flclash"]["order"], expected_order)
+                self.assertEqual(updated["admin/system/flclash"]["order"], 35)
+
+    def test_sidebar_icons_patch_vantage_and_flclash_idempotently(self):
+        script = ROOT / "files/etc/uci-defaults/98-luci-sidebar-icons.sh"
+        self.assertTrue(os.access(script, os.X_OK), "98-luci-sidebar-icons.sh must be executable")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            res = root / "www/luci-static/resources"
+            res.mkdir(parents=True)
+            vantage_js = res / "menu-vantage.js"
+            flclash_js = res / "menu-flclash.js"
+            vantage_js.write_text(
+                "const ICONS={dashboard:[['rect',{}]],generic:[['circle',{}]]};"
+                "function iconFor(name){if(/overview|dashboard|home/.test(name))return'dashboard';return'generic';}\n"
+            )
+            flclash_js.write_text(
+                "const ICONS={dashboard:[['rect',{}]],generic:[['circle',{}]]};"
+                "function iconFor(name){if(/flclash|overview|dashboard|home/.test(name))return'dashboard';return'generic';}\n"
+            )
+            apk_db = root / "lib/apk/db/installed"
+            apk_db.parent.mkdir(parents=True)
+            apk_db.write_text("")
+
+            src = (
+                script.read_text(encoding="utf-8")
+                .replace("/www/luci-static/resources/menu-vantage.js", str(vantage_js))
+                .replace("/www/luci-static/resources/menu-flclash.js", str(flclash_js))
+                .replace("/lib/apk/db/installed", str(apk_db))
+            )
+            runner = root / "run.sh"
+            runner.write_text(src)
+
+            subprocess.run(["sh", str(runner)], check=True)
+            first_vantage = vantage_js.read_text(encoding="utf-8")
+            first_flclash = flclash_js.read_text(encoding="utf-8")
+
+            # Idempotency check on second run.
+            subprocess.run(["sh", str(runner)], check=True)
+            self.assertEqual(vantage_js.read_text(encoding="utf-8"), first_vantage)
+            self.assertEqual(flclash_js.read_text(encoding="utf-8"), first_flclash)
+
+            for label, content in (("vantage", first_vantage), ("flclash", first_flclash)):
+                self.assertIn("flclash:[['path'", content, label)
+                self.assertIn("probe:[['path'", content, label)
+                node_eval = subprocess.run(
+                    [
+                        "node",
+                        "-e",
+                        content
+                        + "\nconsole.log(JSON.stringify({"
+                        "flclash: iconFor('flclash'),"
+                        "probe: iconFor('probe'),"
+                        "dashboard: iconFor('dashboard'),"
+                        "hasFlclash: Array.isArray(ICONS.flclash) && ICONS.flclash.length === 3,"
+                        "hasProbe: Array.isArray(ICONS.probe) && ICONS.probe.length === 2"
+                        "}));",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                result = json.loads(node_eval.stdout)
+                self.assertEqual(result["flclash"], "flclash", label)
+                self.assertEqual(result["probe"], "probe", label)
+                self.assertEqual(result["dashboard"], "dashboard", label)
+                self.assertTrue(result["hasFlclash"], label)
+                self.assertTrue(result["hasProbe"], label)
+
 
 class RepinApkVersionTest(unittest.TestCase):
     def test_repins_apk_with_explicit_version(self):

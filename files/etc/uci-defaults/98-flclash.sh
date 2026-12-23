@@ -23,6 +23,39 @@ if ! uci -q get flclash.global.card_order >/dev/null 2>&1; then
 fi
 
 uci commit flclash
+
+# Sync LuCI menu order so default_home='flclash' lands on /cgi-bin/luci/admin/flclash
+# ahead of Vantage Dashboard (order=1) immediately after login.
+MENU_FILE="/usr/share/luci/menu.d/luci-app-flclash.json"
+if [ -f "$MENU_FILE" ]; then
+	home="$(uci -q get flclash.global.default_home 2>/dev/null || echo flclash)"
+	if [ "$home" = "flclash" ]; then
+		target_order=0
+	else
+		target_order=2
+	fi
+
+	if command -v ucode >/dev/null 2>&1; then
+		ucode -e "
+			import { readfile, writefile } from 'fs';
+			let data = json(readfile('$MENU_FILE'));
+			if (data && data['admin/flclash']) {
+				data['admin/flclash'].order = $target_order;
+				writefile('$MENU_FILE', sprintf('%.J\n', data));
+			}
+		"
+	else
+		awk -v order="$target_order" '
+			/"admin\/flclash"[[:space:]]*:/ { in_block = 1 }
+			in_block && /"order"[[:space:]]*:/ {
+				sub(/"order"[[:space:]]*:[[:space:]]*[0-9]+/, "\"order\": " order)
+				in_block = 0
+			}
+			{ print }
+		' "$MENU_FILE" > "${MENU_FILE}.tmp" && mv "${MENU_FILE}.tmp" "$MENU_FILE"
+	fi
+fi
+
 rm -f /tmp/luci-indexcache*
 
 exit 0

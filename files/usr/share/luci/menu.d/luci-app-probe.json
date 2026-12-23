@@ -1,6 +1,6 @@
 {
 	"admin/probe": {
-		"title": "📡 探针监控",
+		"title": "探针监控",
 		"order": 3,
 		"action": {
 			"type": "view",

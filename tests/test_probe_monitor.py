@@ -34,11 +34,11 @@ class ProbeMonitorTest(unittest.TestCase):
         self.assertIn("probe.global.hide_bar", src)
         self.assertIn("uci commit probe", src)
 
-    def test_menu_is_sibling_under_admin_with_emoji_title(self):
+    def test_menu_is_sibling_under_admin(self):
         menu = json.loads(MENU_FILE.read_text(encoding="utf-8"))
         self.assertIn("admin/probe", menu)
         entry = menu["admin/probe"]
-        self.assertEqual(entry["title"], "📡 探针监控")
+        self.assertEqual(entry["title"], "探针监控")
         self.assertEqual(entry["order"], 3)
         self.assertEqual(entry["action"], {"type": "view", "path": "probe/monitor"})
         self.assertEqual(entry["depends"]["acl"], ["luci-app-probe"])
