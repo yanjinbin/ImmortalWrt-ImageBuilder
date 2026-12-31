@@ -179,7 +179,7 @@ permissions:
 # 预编译源固定版本, 不再作为 Run workflow 的可选项。
 # 升级某个源时改这里, 并同步下方 theme_sha256() 里对应 tag 的 SHA256。
 env:
-  LUCI_VERSION: "25.12.2"
+  LUCI_VERSION: "25.12.3"
   NIKKI_VERSION: prebuilt-aarch64-25.12-4b8b630
   THEME_CARBON_VERSION: v1.2.2
   THEME_VANTAGE_VERSION: v1.0.19
