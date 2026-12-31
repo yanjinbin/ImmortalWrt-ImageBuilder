@@ -81,11 +81,12 @@ on:
         required: true
         default: "192.168.1.1"
       mihomo_version:
-        description: "mihomo 版本 (默认 1.19.35, 可选 latest 最新版)"
+        description: "mihomo 版本 (默认 1.19.36, 可选 latest 最新版)"
         required: true
         type: choice
-        default: "1.19.35"
+        default: "1.19.36"
         options:
+          - "1.19.36"
           - "1.19.35"
           - "1.19.34"
           - "1.19.33"
