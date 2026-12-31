@@ -81,17 +81,17 @@ on:
         required: true
         default: "192.168.1.1"
       mihomo_version:
-        description: "mihomo 版本 (默认 1.19.36, 可选 latest 最新版)"
+        description: "mihomo 版本 (默认 latest 最新正式版, 也可指定固定版本)"
         required: true
         type: choice
-        default: "1.19.36"
+        default: "latest"
         options:
+          - "latest"
           - "1.19.36"
           - "1.19.35"
           - "1.19.34"
           - "1.19.33"
           - "1.19.32"
-          - "latest"
           - "1.19.29"
           - "1.19.28"
           - "1.19.24"
@@ -555,14 +555,20 @@ jobs:
           ls -lah "$DEST"
 
       - name: 下载 mihomo 预编译二进制 (MetaCubeX releases, 不自行编译)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           VERSION="${{ inputs.mihomo_version }}"
           if [ "$VERSION" = "latest" ]; then
-            VERSION=$(curl -s https://api.github.com/repos/MetaCubeX/mihomo/releases/latest \
+            VERSION=$(curl -fsSL --retry 3 \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              https://api.github.com/repos/MetaCubeX/mihomo/releases/latest \
               | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'].lstrip('v'))")
           fi
           [ -n "$VERSION" ] || { echo "错误: mihomo 版本为空"; exit 1; }
+          echo "MIHOMO_RESOLVED_VERSION=${VERSION}" >> "$GITHUB_ENV"
 
           PLATFORM="${{ inputs.mihomo_platform }}"
           [ -n "$PLATFORM" ] || { echo "错误: mihomo 平台为空"; exit 1; }
@@ -729,7 +735,7 @@ jobs:
           esac
           echo "DEV_NAME=$DEV" >> "$GITHUB_ENV"
 
-          MIHOMO_VER="${{ inputs.mihomo_version }}"
+          MIHOMO_VER="${MIHOMO_RESOLVED_VERSION:?MIHOMO_RESOLVED_VERSION is empty}"
           MIHOMO_PLAT="${{ inputs.mihomo_platform }}"
 
           BODY="${{ github.workspace }}/release-body.md"

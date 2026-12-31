@@ -48,6 +48,14 @@ class ReleaseNotesFactsTest(unittest.TestCase):
         # manifest_for would silently resolve to nothing without this.
         self.assertIn("mapfile -t manifests", self.body)
 
+    def test_mihomo_defaults_to_latest_and_reports_resolved_version(self):
+        self.assertIn('default: "latest"', self.workflow)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", self.workflow)
+        self.assertIn('Authorization: Bearer ${GH_TOKEN}', self.workflow)
+        self.assertIn('echo "MIHOMO_RESOLVED_VERSION=${VERSION}" >> "$GITHUB_ENV"', self.workflow)
+        self.assertNotIn("${{ inputs.mihomo_version }}", self.body)
+        self.assertIn("MIHOMO_RESOLVED_VERSION", self.body)
+
 
 if __name__ == "__main__":
     unittest.main()
