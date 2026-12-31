@@ -78,6 +78,11 @@ class ProxyNetworkTuningTest(unittest.TestCase):
         self.assertIn("wechat|tencent)", self.script)
         self.assertIn('uci -q delete "nikki.${sec}"', self.script)
 
+    def test_removes_fake_ip_range_uci_override(self):
+        # Fake-IP 网段以订阅模板（device=nikki -> 198.19.0.1/16）为唯一真源，
+        # 删除 nikki 默认 UCI 的 198.18.0.1/16 覆写，避免与终端 FlClash 撞段。
+        self.assertIn("uci -q delete nikki.mixin.fake_ip_range", self.script)
+
 
 FAKE_UCI = """#!/bin/sh
 [ "$1" = "-q" ] && shift
@@ -85,6 +90,7 @@ case "$1" in
 get) [ "$2" = "dhcp.lan.interface" ] && echo lan ;;
 show) [ "$2" = "dhcp" ] && printf 'dhcp.cfg01=dnsmasq\\ndhcp.lan=dhcp\\n' ;;
 set) echo "$2" >>"$UCI_LOG" ;;
+delete) echo "delete $2" >>"$UCI_LOG" ;;
 esac
 exit 0
 """
@@ -111,6 +117,7 @@ class ProxyNetworkTuningBehaviourTest(unittest.TestCase):
             "dhcp.lan.ra=disabled",
             "dhcp.lan.dhcpv6=disabled",
             "dhcp.lan.ndp=disabled",
+            "delete nikki.mixin.fake_ip_range",
         ):
             self.assertIn(entry, written)
         # Quotes inside a double-quoted argument become part of the uci value.

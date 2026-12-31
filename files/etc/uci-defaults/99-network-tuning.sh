@@ -61,9 +61,12 @@ if uci -q get "nikki.procd" >/dev/null 2>&1; then
 	uci set nikki.procd.fast_reload='0'
 	uci set nikki.procd.clear_connections_on_reload='1'
 fi
-# 已使用 TPROXY (redir/tproxy) 接管，关闭冗余 TUN 网卡
+# 已使用 TPROXY (redir/tproxy) 接管，关闭冗余 TUN 网卡；
+# Fake-IP 网段交由订阅模板统一控制（device=nikki 下发 198.19.0.1/16），
+# 删除 nikki 默认 UCI 的 198.18.0.1/16 覆写，避免与客户端 198.18.0.1/16 撞段。
 if uci -q get "nikki.mixin" >/dev/null 2>&1; then
 	uci set nikki.mixin.tun_enabled='0'
+	uci -q delete nikki.mixin.fake_ip_range
 fi
 
 # nikki 日志清理: 半小时一次, 5MB 阈值, 减少无谓 IO
