@@ -233,7 +233,7 @@ PACKAGES="$PACKAGES luci-i18n-diskman-zh-cn"
 PACKAGES="$PACKAGES luci-i18n-package-manager-zh-cn"
 PACKAGES="$PACKAGES luci-i18n-firewall-zh-cn"
 PACKAGES="$PACKAGES luci-i18n-ttyd-zh-cn"
-# 判断是否需要编译 Docker 插件 (用于 Neko Master 等容器服务)
+# 判断是否需要编译 Docker 插件
 if [ "$INCLUDE_DOCKER" = "yes" ]; then
     PACKAGES="$PACKAGES dockerd docker docker-compose luci-app-dockerman luci-i18n-dockerman-zh-cn"
     echo "Adding Docker packages: dockerd docker docker-compose luci-app-dockerman luci-i18n-dockerman-zh-cn"

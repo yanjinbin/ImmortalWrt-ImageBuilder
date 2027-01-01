@@ -109,7 +109,7 @@ on:
           - "riscv64"
           - "386"
       rootfs_partsize:
-        description: '选择软件包空间大小 (含 Docker/Neko Master 推荐 >= 2G)'
+        description: '选择软件包空间大小 (默认 2G)'
         required: true
         type: choice
         default: '2G'
@@ -119,10 +119,10 @@ on:
           - '3G'
           - '4G'
       include_docker:
-        description: '是否集成 Docker + docker-compose + Neko Master (:3000/zh)'
+        description: '是否集成 Docker + docker-compose'
         required: true
         type: choice
-        default: 'yes'
+        default: 'no'
         options:
           - 'yes'
           - 'no'
@@ -587,9 +587,9 @@ jobs:
       - name: Check Docker
         run: |
           if [[ "${{ inputs.include_docker }}" == "yes" ]]; then
-             echo "✅ 本次构建将集成 Docker + docker-compose + Neko Master (:3000/zh)"
+             echo "✅ 本次构建将集成 Docker + docker-compose"
           else
-             echo "⚪️ 本次构建不包含 Docker / Neko Master"
+             echo "⚪️ 本次构建不包含 Docker"
           fi
       
 
@@ -754,7 +754,7 @@ jobs:
             echo "- 登录用户名: root"
             echo "- 登录密码: 666666"
             echo "- 固件空间: ${{ inputs.rootfs_partsize }}"
-            echo "- Docker / Neko Master: ${{ inputs.include_docker }} (预置 docker-compose 与自启服务, 端口 :3000/zh)"
+            echo "- Docker: ${{ inputs.include_docker }}"
             SQM_DL_MBPS="${{ inputs.sqm_download_mbps }}"
             SQM_UL_MBPS="${{ inputs.sqm_upload_mbps }}"
             if [ "$SQM_DL_MBPS" -gt 0 ] || [ "$SQM_UL_MBPS" -gt 0 ]; then
@@ -810,7 +810,7 @@ jobs:
             echo "- 组网 VPN: tailscale $(manifest_for tailscale) + luci-app-tailscale-community $(manifest_for luci-app-tailscale-community)"
             echo "- 队列整形: sqm-scripts $(manifest_for sqm-scripts) + luci-app-sqm $(manifest_for luci-app-sqm) (CAKE + layer_cake.qos)"
             if [ "${{ inputs.include_docker }}" = "yes" ]; then
-              echo "- 容器与面板: dockerd $(manifest_for dockerd) + docker-compose $(manifest_for docker-compose) + Neko Master (:3000/zh 首启联网自动拉取)"
+              echo "- 容器引擎: dockerd $(manifest_for dockerd) + docker-compose $(manifest_for docker-compose)"
             fi
             echo "- 流量监控: luci-app-bandix-plus $(manifest_for luci-app-bandix-plus) (多接口流量监控, timsaya 官方 APK)"
             echo "- 扩容: luci-app-partexp $(manifest_for luci-app-partexp)"

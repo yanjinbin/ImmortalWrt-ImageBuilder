@@ -12,7 +12,7 @@ BUILD_SCRIPT = ROOT / "rockchip/build25.sh"
 
 
 class R5CServicesIntegrationTest(unittest.TestCase):
-    """Verify R5C firmware integration for probe, flclash, rtp2httpd, nikki, tailscale, sqm, and neko-master."""
+    """Verify R5C firmware integration for probe, flclash, rtp2httpd, nikki, tailscale, and sqm."""
 
     def setUp(self):
         self.workflow = WORKFLOW.read_text(encoding="utf-8")
@@ -72,22 +72,22 @@ class R5CServicesIntegrationTest(unittest.TestCase):
         self.assertNotIn("shell/nikki-hagezi.sh", self.workflow)
         self.assertNotIn("hagezi-pro-mini.mrs", self.workflow)
 
-    def test_docker_and_neko_master_files(self):
+    def test_neko_master_removed_and_docker_disabled_by_default(self):
         self.assertIn("include_docker:", self.workflow)
-        self.assertIn("default: 'yes'", self.workflow)
+        docker_block = self.workflow.split("include_docker:", 1)[1].split("options:", 1)[0]
+        self.assertIn("default: 'no'", docker_block)
+        self.assertNotIn("neko-master", self.workflow.lower())
+        self.assertNotIn("neko master", self.workflow.lower())
+        self.assertNotIn(":3000/zh", self.workflow)
         self.assertIn("dockerd docker docker-compose luci-app-dockerman luci-i18n-dockerman-zh-cn", self.build)
 
-        compose = ROOT / "files/etc/neko-master/docker-compose.yml"
-        init_script = ROOT / "files/etc/init.d/neko-master"
-        bootstrap = ROOT / "files/usr/libexec/neko-master-bootstrap.sh"
-        defaults = ROOT / "files/etc/uci-defaults/98-docker-neko.sh"
-        self.assertTrue(compose.is_file())
-        for path in (init_script, bootstrap, defaults):
-            self.assertTrue(os.access(path, os.X_OK), f"{path} must be executable")
-        compose_text = compose.read_text(encoding="utf-8")
-        self.assertIn("foru17/neko-master:latest", compose_text)
-        self.assertIn("network_mode: host", compose_text)
-        self.assertIn("WEB_PORT=3000", compose_text)
+        for path in (
+            ROOT / "files/etc/neko-master/docker-compose.yml",
+            ROOT / "files/etc/init.d/neko-master",
+            ROOT / "files/usr/libexec/neko-master-bootstrap.sh",
+            ROOT / "files/etc/uci-defaults/98-docker-neko.sh",
+        ):
+            self.assertFalse(path.exists(), f"{path} should be removed")
 
 
 class SqmBehaviourTest(unittest.TestCase):
@@ -566,70 +566,6 @@ class R5CNetTuneBehaviourTest(unittest.TestCase):
         for text in (r5c_defaults, sysctl_defaults):
             self.assertIn("uci set network.globals.packet_steering='2'", text)
             self.assertIn("uci set network.globals.steering_flows='16384'", text)
-
-
-class DockerNekoDefaultsTest(unittest.TestCase):
-    """Verify 98-docker-neko.sh avoids nested overlayfs (/opt/docker) when /overlay is mounted."""
-
-    def run_docker_defaults(self, mounts_content, current_root=""):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "etc/config").mkdir(parents=True)
-            (root / "etc/init.d").mkdir(parents=True)
-            for svc in ("dockerd", "neko-master"):
-                p = root / "etc/init.d" / svc
-                p.write_text("#!/bin/sh\nexit 0\n")
-                p.chmod(0o755)
-            mounts = root / "mounts"
-            mounts.write_text(mounts_content, encoding="utf-8")
-            (root / "dockerd").write_text("#!/bin/sh\nexit 0\n")
-            (root / "dockerd").chmod(0o755)
-            uci_log = root / "uci.log"
-            fake_uci = root / "uci"
-            fake_uci.write_text(
-                "#!/bin/sh\n"
-                '[ "$1" = "-q" ] && shift\n'
-                'case "$1" in\n'
-                '  get)\n'
-                '    case "$2" in\n'
-                f'      dockerd.globals.data_root) printf "%s" "{current_root}" ;;\n'
-                '      dockerd.globals) echo "globals" ;;\n'
-                '      *) exit 1 ;;\n'
-                '    esac ;;\n'
-                f'  *) echo "$*" >> "{uci_log}" ;;\n'
-                'esac\n'
-            )
-            fake_uci.chmod(0o755)
-            src = (
-                (ROOT / "files/etc/uci-defaults/98-docker-neko.sh")
-                .read_text(encoding="utf-8")
-                .replace("/etc/config/uci-defaults-log.txt", str(root / "log.txt"))
-                .replace("/etc/config/dockerd", str(root / "etc/config/dockerd"))
-                .replace("/etc/init.d/dockerd", str(root / "etc/init.d/dockerd"))
-                .replace("/etc/init.d/neko-master", str(root / "etc/init.d/neko-master"))
-                .replace("/proc/mounts", str(mounts))
-            )
-            runner = root / "run.sh"
-            runner.write_text(src)
-            env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}"}
-            subprocess.run(["sh", str(runner)], env=env, check=True)
-            return uci_log.read_text(encoding="utf-8").splitlines()
-
-    def test_prefers_overlay_backing_fs_over_opt_docker(self):
-        uci_lines = self.run_docker_defaults(
-            "/dev/loop0 /overlay f2fs rw,relatime 0 0\n"
-            "overlayfs:/overlay / overlay rw,lowerdir=/,upperdir=/overlay/upper 0 0\n",
-            current_root="/opt/docker/",
-        )
-        self.assertIn("set dockerd.globals.data_root=/overlay/docker/", uci_lines)
-
-    def test_prefers_mmcblk1p3_when_mounted(self):
-        uci_lines = self.run_docker_defaults(
-            "/dev/loop0 /overlay f2fs rw,relatime 0 0\n"
-            "/dev/mmcblk1p3 /mnt/mmcblk1p3 ext4 rw,relatime 0 0\n",
-            current_root="/opt/docker/",
-        )
-        self.assertIn("set dockerd.globals.data_root=/mnt/mmcblk1p3/docker/", uci_lines)
 
 
 if __name__ == "__main__":
